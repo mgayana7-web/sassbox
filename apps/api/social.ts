@@ -162,5 +162,5 @@ export function social(app: express.Express, database: () => Db) {
       } catch (error) { reply({ ok: false, status: status(error) }); }
     });
   });
-  return io;
+  return { io, auth };
 }

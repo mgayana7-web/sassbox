@@ -1,6 +1,7 @@
 import express from "express";
 import { type Db, MongoClient } from "mongodb";
 import { healthSchema, type Health } from "@sassbox/shared";
+import { triviaRouter } from "./trivia-store.js";
 import { social } from "./social.js";
 
 export function createApp(uri?: string | Db) {
@@ -12,7 +13,8 @@ export function createApp(uri?: string | Db) {
     client ??= new MongoClient(uri, { serverSelectionTimeoutMS: 2000 });
     return client.db();
   }
-  const io = social(app, database);
+  const { io, auth } = social(app, database);
+  app.use("/api/trivia", triviaRouter(database, auth));
 
   app.get("/health", async (_req, res) => {
     let db: Health["db"] = "unconfigured";

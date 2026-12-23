@@ -41,3 +41,9 @@ export type ServerToClientEvents = {
   "dm:receive": (message: DirectMessage) => void;
   "presence:update": (state: z.infer<typeof presenceSchema>) => void;
 };
+
+export const triviaPreviewSchema = z.strictObject({
+  prompt: z.string().trim().min(8).max(220),
+  options: z.array(z.string().trim().min(1).max(80)).length(4),
+  difficulty: z.enum(["easy", "medium", "hard"]),
+});
