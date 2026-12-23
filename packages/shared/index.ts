@@ -29,15 +29,18 @@ export const dmPageSchema = z.object({
   cursor: userIdSchema.optional(),
   limit: z.coerce.number().int().min(1).max(100).default(30),
 });
-export const presenceInputSchema = z.strictObject({ inDuel: z.boolean() });
-export const presenceSchema = presenceInputSchema.extend({ userId: userIdSchema, online: z.boolean() });
+
+export const presenceSchema = z.strictObject({ inDuel: z.boolean(), userId: userIdSchema, online: z.boolean() });
 export type DirectMessage = z.infer<typeof dmSchema>;
 export type DmResult = { ok: true; message: DirectMessage } | { ok: false; status: number };
-export type ClientToServerEvents = {
+export type ClientToServerEvents = DuelCommands & {
   "dm:send": (input: z.infer<typeof dmSendSchema>, ack: (result: DmResult) => void) => void;
-  "presence:update": (input: z.infer<typeof presenceInputSchema>) => void;
+
 };
 export type ServerToClientEvents = {
+  "duel:state": (state: DuelState) => void;
+  "duel:resolved": (result: { duelId: string; round: number; correctIndex: number; scores: number[]; banter: string }) => void;
+  "duel:finished": (result: DuelResult) => void;
   "dm:receive": (message: DirectMessage) => void;
   "presence:update": (state: z.infer<typeof presenceSchema>) => void;
 };
@@ -47,3 +50,37 @@ export const triviaPreviewSchema = z.strictObject({
   options: z.array(z.string().trim().min(1).max(80)).length(4),
   difficulty: z.enum(["easy", "medium", "hard"]),
 });
+
+export const duelRef = z.strictObject({ duelId: userIdSchema });
+export const duelInputs = {
+  "duel:create": z.strictObject({}),
+  "duel:queue": z.strictObject({}),
+  "duel:invite": duelRef.extend({ userId: userIdSchema }),
+  "duel:accept": duelRef,
+  "duel:answer": duelRef.extend({
+    round: z.number().int().positive(), option: z.number().int().min(0).max(3),
+  }),
+  "duel:forfeit": duelRef,
+  "duel:rematch": duelRef,
+};
+export type DuelAck = { ok: true; duelId: string } | { ok: false; status: number };
+type DuelCommands = {
+  [K in keyof typeof duelInputs]: (input: z.infer<typeof duelInputs[K]>, ack: (result: DuelAck) => void) => void;
+};
+export type DuelState = {
+  duelId: string;
+  players: string[];
+  phase: "lobby" | "queued" | "invited" | "playing" | "paused" | "cancelled";
+  scores: number[];
+  deadline: number;
+  round: number;
+  question?: z.infer<typeof triviaPreviewSchema>;
+};
+export type DuelResult = {
+  duelId: string;
+  players: string[];
+  scores: number[];
+  winner: string | null;
+  reason: "complete" | "forfeit" | "timeout";
+  ratings: number[];
+};

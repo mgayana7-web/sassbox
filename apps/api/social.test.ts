@@ -96,14 +96,11 @@ test("social with MongoDB", { skip: uri ? false : "set TEST_MONGODB_URI", timeou
     await change(b, "accept", a);
   });
 
-  await t.test("presence reaches accepted friends only", async () => {
-    const duel = new Promise<void>(resolve => bob.on("presence:update", state => {
-      if (state.userId === a.id && state.online && state.inDuel) resolve();
-    }));
+  await t.test("clients cannot set server-owned duel presence", async () => {
+    // @ts-expect-error The legacy client event must also be ignored at runtime.
     alice.emit("presence:update", { inDuel: true });
-    await duel;
     assert.deepEqual((await api(b, "friends", 200)).friends, [
-      { userId: a.id, username: "alice", online: true, inDuel: true },
+      { userId: a.id, username: "alice", online: true, inDuel: false },
     ]);
   });
 
@@ -149,7 +146,6 @@ test("social with MongoDB", { skip: uri ? false : "set TEST_MONGODB_URI", timeou
   await t.test("blocks stop both transports and survive unilateral unblock", async () => {
     await change(a, "block", b);
     bob.onAny((...args) => leaks.push(args));
-    alice.emit("presence:update", { inDuel: false });
     await api(a, "dm/" + b.id, 403);
     await api(b, "dm/" + a.id, 403, { text: "blocked" });
     for (const [socket, peer] of [[alice, b], [bob, a]] as const) {

@@ -4,15 +4,17 @@ import { type Db, ObjectId } from "mongodb";
 import { Server } from "socket.io";
 import {
   type ClientToServerEvents, type ServerToClientEvents, dmBodySchema, dmPageSchema,
-  dmSendSchema, friendTargetSchema, presenceInputSchema, presenceSchema, userIdSchema,
+  dmSendSchema, friendTargetSchema, presenceSchema, userIdSchema,
 } from "@sassbox/shared";
+import { duels, type DuelTiming } from "./duel.js";
+import type { Bank } from "./gemini.js";
 import { authRouter } from "./auth.js";
 import { socialStore, SocialError } from "./social-store.js";
 
 const room = (id: string) => "user:" + id;
 const status = (error: unknown) => error instanceof SocialError ? error.status : 503;
 
-export function social(app: express.Express, database: () => Db) {
+export function social(app: express.Express, database: () => Db, deck: () => Promise<Bank>, timing?: DuelTiming) {
   const auth = authRouter(database, sid => io.in("session:" + sid).disconnectSockets(true));
   const io = new Server<ClientToServerEvents, ServerToClientEvents>({
     cors: { origin: auth.origin, credentials: true },
@@ -43,7 +45,7 @@ export function social(app: express.Express, database: () => Db) {
     const entries = await (await store()).presence.find({
       userId, expiresAt: { $gt: new Date() }, _id: { $in: [...(sockets ?? [])] },
     }).toArray();
-    return presenceSchema.parse({ userId, online: entries.length > 0, inDuel: entries.some(e => e.inDuel) });
+    return presenceSchema.parse({ userId, online: entries.length > 0, inDuel: games.inDuel(userId) });
   }
 
   async function broadcast(id: string, only?: string) {
@@ -55,6 +57,11 @@ export function social(app: express.Express, database: () => Db) {
     })));
   }
 
+  const games = duels(io, database, store, deck, async id => {
+    await (await store()).presence.updateMany({ userId: id }, { $set: { inDuel: games.inDuel(id) } });
+    await broadcast(id);
+  }, timing);
+
   const router = express.Router();
   router.use(cors({ origin: auth.origin, credentials: true }), auth.requireAccess, express.json({ limit: "16kb" }));
   for (const action of ["request", "accept", "decline", "remove", "block", "unblock"]) {
@@ -64,6 +71,7 @@ export function social(app: express.Express, database: () => Db) {
       const actor = res.locals.user.id;
       const { userId } = input.data;
       await (await store()).change(actor, userId, action);
+      if (action === "block" || action === "remove") games.relationshipEnded(actor, userId);
       if (action === "accept") await Promise.all([broadcast(actor, userId), broadcast(userId, actor)]);
       res.sendStatus(204);
     });
@@ -130,22 +138,24 @@ export function social(app: express.Express, database: () => Db) {
       }
     }
 
-    async function update(inDuel: boolean) {
+    async function update() {
       const model = await store();
       await active();
       socket.join(room(id));
+      games.connected(id);
       await model.presence.replaceOne({ _id: socket.id }, {
-        userId: id, inDuel, expiresAt: new Date(expires),
+        userId: id, inDuel: games.inDuel(id), expiresAt: new Date(expires),
       }, { upsert: true });
       await broadcast(id);
     }
-    let changes = update(false).catch(close);
-    socket.on("presence:update", input => {
-      const parsed = presenceInputSchema.safeParse(input);
-      if (parsed.success) changes = changes.then(() => update(parsed.data.inDuel)).catch(close);
+    const changes = update().catch(close);
+    games.bind(socket, id, async () => {
+      await changes;
+      await active();
     });
     socket.on("disconnect", () => {
       clearTimeout(timer);
+      games.disconnected(id);
       void changes.then(async () => {
         await (await store()).presence.deleteOne({ _id: socket.id });
         await broadcast(id);

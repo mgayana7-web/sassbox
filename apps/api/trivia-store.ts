@@ -85,9 +85,9 @@ export function triviaStore(database: () => Db, env = process.env, http = fetch)
   return { deck, stats };
 }
 
-export function triviaRouter(database: () => Db, auth: { origin: string; requireAccess: RequestHandler }) {
+export function triviaRouter(store: ReturnType<typeof triviaStore>, auth: { origin: string; requireAccess: RequestHandler }) {
   const router = express.Router();
-  const store = triviaStore(database);
+
   router.use(cors({ origin: auth.origin, credentials: true }), auth.requireAccess);
   router.get("/deck", async (_req, res) => {
     const { questions } = await store.deck();
