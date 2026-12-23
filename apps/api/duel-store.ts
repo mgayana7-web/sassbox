@@ -2,7 +2,7 @@ import type { DuelResult } from "@sassbox/shared";
 import { type Db, MongoServerError } from "mongodb";
 
 type Outcome = Omit<DuelResult, "ratings">;
-interface Match extends DuelResult {
+export interface Match extends DuelResult {
   _id: string;
   finishedAt: Date;
   previousRatings: number[];

@@ -63,12 +63,14 @@ export function duels(
   function publish(r: Room) {
     const { phase, players, scores, round, deadline } = r;
     if (phase === "saving" || phase === "finished") return;
-    const state: DuelState = { duelId: r.id, phase, players, scores, round, deadline };
+    const state: DuelState = { duelId: r.id, phase, players, scores, round, deadline, serverTime: Date.now(), submitted: false };
     if (phase === "playing") {
       const { prompt, options, difficulty } = r.bank!.questions[round - 1];
       state.question = { prompt, options, difficulty };
     }
-    audience(r).emit("duel:state", state);
+    for (const id of players) {
+      io.to("user:" + id).emit("duel:state", { ...state, submitted: r.points.has(id) });
+    }
   }
 
   function release(r: Room) {
@@ -302,5 +304,5 @@ export function duels(
       });
     }));
   }
-  return { bind, inDuel, connected, disconnected, relationshipEnded };
+  return { bind, inDuel, connected, disconnected, relationshipEnded, hasRoom: (id: string) => slots.has(id) };
 }

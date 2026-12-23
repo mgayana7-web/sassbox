@@ -156,6 +156,14 @@ test("authoritative duels", { skip: uri ? false : "set TEST_MONGODB_URI", timeou
     assert.ok(result.scores[0] >= 500 && result.scores[0] <= 750);
     assert.equal(result.scores[1], 0);
     assert.deepEqual(result.ratings, [1216, 1184]);
+    const history = async (token: string) => (await fetch(url + "/api/social/history", {
+      headers: { authorization: "Bearer " + token },
+    })).json();
+    const own = await history(a.token);
+    assert.equal(own.rating, 1216);
+    assert.equal(own.matches[0].delta, 16);
+    assert.equal(own.matches[0].opponent, "bobby");
+    assert.deepEqual(await history(c.token), { rating: 1200, matches: [] });
     assert.deepEqual((await matches.findOne({ _id: duelId }))?.ratings, result.ratings);
     assert.doesNotMatch(JSON.stringify(states), /correctIndex|answers|movieId|banter/);
   });

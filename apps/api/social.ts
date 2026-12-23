@@ -4,10 +4,11 @@ import { type Db, ObjectId } from "mongodb";
 import { Server } from "socket.io";
 import {
   type ClientToServerEvents, type ServerToClientEvents, dmBodySchema, dmPageSchema,
-  dmSendSchema, friendTargetSchema, presenceSchema, userIdSchema,
+  dmSendSchema, friendTargetSchema, presenceSchema, registerSchema, userIdSchema,
 } from "@sassbox/shared";
 import { duels, type DuelTiming } from "./duel.js";
 import type { Bank } from "./gemini.js";
+import type { Match } from "./duel-store.js";
 import { authRouter } from "./auth.js";
 import { socialStore, SocialError } from "./social-store.js";
 
@@ -66,7 +67,15 @@ export function social(app: express.Express, database: () => Db, deck: () => Pro
   router.use(cors({ origin: auth.origin, credentials: true }), auth.requireAccess, express.json({ limit: "16kb" }));
   for (const action of ["request", "accept", "decline", "remove", "block", "unblock"]) {
     router.post("/" + action, async (req, res) => {
-      const input = friendTargetSchema.safeParse(req.body);
+      let target = req.body;
+      if (action === "request" && target?.username) {
+        const parsed = registerSchema.shape.username.safeParse(target.username);
+        if (!parsed.success) throw new SocialError(400);
+        const user = await database().collection("users").findOne({ username: parsed.data }, { projection: { _id: 1 } });
+        if (!user) throw new SocialError(404);
+        target = { userId: user._id.toHexString() };
+      }
+      const input = friendTargetSchema.safeParse(target);
       if (!input.success) throw new SocialError(400);
       const actor = res.locals.user.id;
       const { userId } = input.data;
@@ -77,6 +86,45 @@ export function social(app: express.Express, database: () => Db, deck: () => Pro
     });
   }
 
+  async function names(ids: string[]) {
+    const users = await database().collection("users").find(
+      { _id: { $in: ids.map(id => new ObjectId(id)) } }, { projection: { username: 1 } },
+    ).toArray();
+    return new Map(users.map(user => [user._id.toHexString(), user.username]));
+  }
+
+  router.get("/contacts", async (_req, res) => {
+    const id: string = res.locals.user.id;
+    const rows = await (await store()).friends.find({
+      $and: [
+        { $or: [{ low: id }, { high: id }] },
+        { $or: [{ status: "pending" }, { blockers: id }] },
+      ],
+    }).toArray();
+    const contacts = rows.map(row => ({
+      userId: row.low === id ? row.high : row.low,
+      kind: row.status === "blocked" ? "blocked" : row.requester === id ? "sent" : "received",
+    }));
+    const users = await names(contacts.map(c => c.userId));
+    res.json({ contacts: contacts.map(c => ({ ...c, username: users.get(c.userId) })) });
+  });
+
+  router.get("/history", async (_req, res) => {
+    const id: string = res.locals.user.id;
+    const rows = await database().collection<Match>("matches")
+      .find({ players: id }).sort({ finishedAt: -1 }).limit(50).toArray();
+    const users = await names(rows.map(row => row.players[1 - row.players.indexOf(id)]));
+    const matches = rows.map(row => {
+      const i = row.players.indexOf(id);
+      return {
+        duelId: row.duelId, finishedAt: row.finishedAt, reason: row.reason,
+        opponent: users.get(row.players[1 - i]), score: row.scores[i], against: row.scores[1 - i],
+        outcome: !row.winner ? "Draw" : row.winner === id ? "Win" : "Loss",
+        rating: row.ratings[i], delta: row.ratings[i] - row.previousRatings[i],
+      };
+    });
+    res.json({ rating: matches[0]?.rating ?? 1200, matches });
+  });
   router.get("/friends", async (_req, res) => {
     const model = await store();
     const id = res.locals.user.id;
@@ -149,6 +197,10 @@ export function social(app: express.Express, database: () => Db, deck: () => Pro
       await broadcast(id);
     }
     const changes = update().catch(close);
+    socket.on("session:sync", async ack => {
+      await changes;
+      if (socket.connected && typeof ack === "function") ack(games.hasRoom(id));
+    });
     games.bind(socket, id, async () => {
       await changes;
       await active();

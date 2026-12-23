@@ -34,6 +34,7 @@ export const presenceSchema = z.strictObject({ inDuel: z.boolean(), userId: user
 export type DirectMessage = z.infer<typeof dmSchema>;
 export type DmResult = { ok: true; message: DirectMessage } | { ok: false; status: number };
 export type ClientToServerEvents = DuelCommands & {
+  "session:sync": (ack: (hasRoom: boolean) => void) => void;
   "dm:send": (input: z.infer<typeof dmSendSchema>, ack: (result: DmResult) => void) => void;
 
 };
@@ -73,6 +74,8 @@ export type DuelState = {
   phase: "lobby" | "queued" | "invited" | "playing" | "paused" | "cancelled";
   scores: number[];
   deadline: number;
+  serverTime: number;
+  submitted: boolean;
   round: number;
   question?: z.infer<typeof triviaPreviewSchema>;
 };

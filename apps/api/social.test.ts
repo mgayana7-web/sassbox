@@ -82,7 +82,9 @@ test("social with MongoDB", { skip: uri ? false : "set TEST_MONGODB_URI", timeou
   await t.test("only the recipient may accept or decline", async () => {
     await change(a, "request", a, 400);
     await api(a, "dm/" + a.id, 400, { text: "self" });
-    await change(a, "request", b);
+    await api(a, "request", 204, { username: "Bobby" });
+    assert.deepEqual((await api(b, "contacts", 200)).contacts, [{ userId: a.id, username: "alice", kind: "received" }]);
+    assert.deepEqual((await api(c, "contacts", 200)).contacts, []);
     await change(b, "request", a, 409);
     await change(a, "accept", b, 403);
     await change(a, "decline", b, 403);
@@ -153,6 +155,8 @@ test("social with MongoDB", { skip: uri ? false : "set TEST_MONGODB_URI", timeou
         { ok: false, status: 403 });
     }
     assert.deepEqual((await api(a, "friends", 200)).friends, []);
+    assert.deepEqual((await api(a, "contacts", 200)).contacts, [{ userId: b.id, username: "bobby", kind: "blocked" }]);
+    assert.deepEqual((await api(b, "contacts", 200)).contacts, []);
     await change(b, "unblock", a, 403);
     await change(b, "block", a);
     await change(a, "unblock", b);

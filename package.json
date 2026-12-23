@@ -8,6 +8,10 @@
   ],
   "scripts": {
     "api": "tsx apps/api/server.ts",
+    "backend": "docker compose up --build --wait mongo api",
+    "dev": "docker compose up --build --wait",
+    "stop": "docker compose stop",
+    "build": "vite build apps/web",
     "web": "vite apps/web --port 5173 --strictPort",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test apps/api/health.test.ts apps/api/auth.test.ts apps/api/social.test.ts apps/api/trivia.test.ts apps/api/duel.test.ts"

@@ -119,5 +119,5 @@ export async function socialStore(db: Db) {
       };
     });
   }
-  return { pair, accepted, change, peers, history, messages, format, presence };
+  return { friends, pair, accepted, change, peers, history, messages, format, presence };
 }

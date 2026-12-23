@@ -6,4 +6,5 @@
 - [x] Phase 3: Friends, blocks, 1v1 DMs & Socket.io presence
 - [x] Phase 4: TMDB + Gemini cached question/banter pipeline + fallback bank
 - [x] Phase 5: Server-authoritative 1v1 duel engine, Elo & reconnect grace
-- [ ] Phase 6: React arcade UI + GitHub Actions CI + Vercel/Render deploy
+- [x] Phase 6: React arcade UI, dev previews, GitHub Actions CI and [deployment readiness](DEPLOYMENT.md)
+- [ ] Release: Run hosted CI and verify live Vercel/Render deployment
