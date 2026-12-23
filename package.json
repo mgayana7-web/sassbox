@@ -10,7 +10,7 @@
     "api": "tsx apps/api/server.ts",
     "web": "vite apps/web --port 5173 --strictPort",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test apps/api/health.test.ts"
+    "test": "tsx --test apps/api/health.test.ts apps/api/auth.test.ts"
   },
   "devDependencies": {
     "@types/node": "^24",

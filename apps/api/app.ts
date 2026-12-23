@@ -1,17 +1,24 @@
 import express from "express";
-import { MongoClient } from "mongodb";
+import { type Db, MongoClient } from "mongodb";
 import { healthSchema, type Health } from "@sassbox/shared";
+import { authRouter } from "./auth.js";
 
-export function createApp(uri?: string) {
+export function createApp(uri?: string | Db) {
   const app = express();
   let client: MongoClient | undefined;
+  function database() {
+    if (!uri) throw new Error("MongoDB is not configured");
+    if (typeof uri !== "string") return uri;
+    client ??= new MongoClient(uri, { serverSelectionTimeoutMS: 2000 });
+    return client.db();
+  }
+  app.use("/auth", authRouter(database));
 
   app.get("/health", async (_req, res) => {
     let db: Health["db"] = "unconfigured";
     if (uri) {
       try {
-        client ??= new MongoClient(uri, { serverSelectionTimeoutMS: 2000, socketTimeoutMS: 1000 });
-        await client.db().command({ ping: 1 });
+        await database().command({ ping: 1 }, { timeoutMS: 2500 });
         db = "up";
       } catch {
         db = "down";

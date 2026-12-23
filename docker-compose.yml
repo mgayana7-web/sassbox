@@ -12,6 +12,10 @@ services:
     command: npm run api
     environment:
       MONGODB_URI: mongodb://mongo:27017/sassbox
+      CLIENT_ORIGIN: ${CLIENT_ORIGIN:-http://localhost:5173}
+      NODE_ENV: ${NODE_ENV:-development}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-}
     ports: ["4000:4000"]
     depends_on:
       mongo:
