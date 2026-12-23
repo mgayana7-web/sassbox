@@ -1,0 +1,14 @@
+{
+  "name": "@sassbox/api",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@sassbox/shared": "*",
+    "express": "^5",
+    "mongodb": "^7",
+    "socket.io": "^4"
+  },
+  "devDependencies": {
+    "@types/express": "^5"
+  }
+}

@@ -1,0 +1,33 @@
+services:
+  mongo:
+    image: mongo:7
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand({ ping: 1 })"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+
+  api:
+    build: .
+    command: npm run api
+    environment:
+      MONGODB_URI: mongodb://mongo:27017/sassbox
+    ports: ["4000:4000"]
+    depends_on:
+      mongo:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/health').then(r => process.exit(r.ok ? 0 : 1))"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+
+  web:
+    build: .
+    command: npm run web -- --host 0.0.0.0
+    ports: ["5173:5173"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5173/').then(r => process.exit(r.ok ? 0 : 1))"]
+      interval: 5s
+      timeout: 4s
+      retries: 12

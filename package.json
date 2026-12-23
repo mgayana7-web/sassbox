@@ -1,0 +1,20 @@
+{
+  "name": "sassbox",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "api": "tsx apps/api/server.ts",
+    "web": "vite apps/web --port 5173 --strictPort",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test apps/api/health.test.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^24",
+    "tsx": "^4",
+    "typescript": "^5.9"
+  }
+}
