@@ -18,6 +18,26 @@ export const userSchema = registerSchema.omit({ password: true }).extend({
 });
 export type PublicUser = z.infer<typeof userSchema>;
 
-// No application events in Phase 1.
-export type ClientToServerEvents = {};
-export type ServerToClientEvents = {};
+export const userIdSchema = userSchema.shape.id;
+export const friendTargetSchema = z.strictObject({ userId: userIdSchema });
+export const dmBodySchema = z.strictObject({ text: z.string().trim().min(1).max(2000) });
+export const dmSendSchema = dmBodySchema.extend({ recipientId: userIdSchema });
+export const dmSchema = dmSendSchema.extend({
+  id: userIdSchema, senderId: userIdSchema, createdAt: z.iso.datetime(),
+});
+export const dmPageSchema = z.object({
+  cursor: userIdSchema.optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(30),
+});
+export const presenceInputSchema = z.strictObject({ inDuel: z.boolean() });
+export const presenceSchema = presenceInputSchema.extend({ userId: userIdSchema, online: z.boolean() });
+export type DirectMessage = z.infer<typeof dmSchema>;
+export type DmResult = { ok: true; message: DirectMessage } | { ok: false; status: number };
+export type ClientToServerEvents = {
+  "dm:send": (input: z.infer<typeof dmSendSchema>, ack: (result: DmResult) => void) => void;
+  "presence:update": (input: z.infer<typeof presenceInputSchema>) => void;
+};
+export type ServerToClientEvents = {
+  "dm:receive": (message: DirectMessage) => void;
+  "presence:update": (state: z.infer<typeof presenceSchema>) => void;
+};

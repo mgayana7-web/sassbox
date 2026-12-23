@@ -3,7 +3,7 @@ import { hash, verify } from "@node-rs/argon2";
 import { loginSchema, registerSchema, userSchema, type PublicUser } from "@sassbox/shared";
 import cookieParser from "cookie-parser";
 import cors from "cors";
-import express, { type Request, type Response, type ErrorRequestHandler } from "express";
+import express, { type RequestHandler, type Request, type Response, type ErrorRequestHandler } from "express";
 import { rateLimit } from "express-rate-limit";
 import { jwtVerify, SignJWT } from "jose";
 import { type Db, MongoServerError, ObjectId } from "mongodb";
@@ -39,7 +39,7 @@ const token = () => randomBytes(32).toString("base64url");
 const unauthorized = (res: Response) => res.status(401).json({ error: "Unauthorized" });
 const publicUser = (user: User) => userSchema.parse({ ...user, id: user._id.toHexString() });
 
-export function authRouter(database: () => Db) {
+export function authRouter(database: () => Db, revoke: (sid: string) => void) {
   const router = express.Router();
   const origin = new URL(process.env.CLIENT_ORIGIN || "http://localhost:5173").origin;
   const production = process.env.NODE_ENV === "production";
@@ -147,30 +147,38 @@ export function authRouter(database: () => Db) {
 
   router.post("/logout", async (req, res) => {
     const previous = current(req);
-    if (previous) await (await store()).sessions.deleteOne({ digest: previous });
+    if (previous) {
+      const session = await (await store()).sessions.findOneAndDelete({ digest: previous });
+      if (session) revoke(session._id.toHexString());
+    }
     res.clearCookie("refresh", cookie).sendStatus(204);
   });
 
-  router.get("/me", async (req, res) => {
-    const bearer = req.get("Authorization")?.match(/^Bearer (\S+)$/i)?.[1];
-    if (!bearer) return unauthorized(res);
+  async function verifyAccess(bearer?: string) {
+    if (!bearer) return;
     const jwt = await jwtVerify(bearer, key, { algorithms: ["HS256"] }).catch(() => null);
-    const { sub, sid } = jwt?.payload ?? {};
-    if (!sub || typeof sid !== "string" || !ObjectId.isValid(sub) || !ObjectId.isValid(sid))
-      return unauthorized(res);
+    const { sub, sid, exp } = jwt?.payload ?? {};
+    if (!sub || !exp || typeof sid !== "string" || !ObjectId.isValid(sub) || !ObjectId.isValid(sid)) return;
     const { users, sessions } = await store();
     const userId = new ObjectId(sub);
     const session = await sessions.findOne({ _id: new ObjectId(sid), userId, expiresAt: { $gt: new Date() } });
-    if (!session) return unauthorized(res);
+    if (!session) return;
     const user = await users.findOne({ _id: userId });
-    if (!user) return unauthorized(res);
-    res.json({ user: publicUser(user) });
-  });
+    if (user) return { user: publicUser(user), sid, expires: exp * 1000 };
+  }
+
+  const requireAccess: RequestHandler = async (req, res, next) => {
+    const access = await verifyAccess(req.get("Authorization")?.match(/^Bearer (\S+)$/i)?.[1]);
+    if (!access) return unauthorized(res);
+    res.locals.user = access.user;
+    next();
+  };
+  router.get("/me", requireAccess, (_req, res) => res.json({ user: res.locals.user }));
 
   const onError: ErrorRequestHandler = (error, _req, res, _next) => {
     if (error.status === 400 || error.status === 413) return res.sendStatus(error.status);
     res.status(503).json({ error: "Authentication unavailable" });
   };
   router.use(onError);
-  return router;
+  return { router, verifyAccess, requireAccess, origin };
 }

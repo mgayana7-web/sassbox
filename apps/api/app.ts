@@ -1,7 +1,7 @@
 import express from "express";
 import { type Db, MongoClient } from "mongodb";
 import { healthSchema, type Health } from "@sassbox/shared";
-import { authRouter } from "./auth.js";
+import { social } from "./social.js";
 
 export function createApp(uri?: string | Db) {
   const app = express();
@@ -12,7 +12,7 @@ export function createApp(uri?: string | Db) {
     client ??= new MongoClient(uri, { serverSelectionTimeoutMS: 2000 });
     return client.db();
   }
-  app.use("/auth", authRouter(database));
+  const io = social(app, database);
 
   app.get("/health", async (_req, res) => {
     let db: Health["db"] = "unconfigured";
@@ -27,5 +27,5 @@ export function createApp(uri?: string | Db) {
     const ok = db !== "down";
     res.status(ok ? 200 : 503).json(healthSchema.parse({ ok, db }));
   });
-  return app;
+  return Object.assign(app, { io });
 }
