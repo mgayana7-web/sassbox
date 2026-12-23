@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import {
   ChevronRight,
   History as Clock,
   House as Home,
   LogOut,
+  WifiOff,
   MessageCircle,
   Plus,
   RefreshCw,
@@ -22,6 +23,7 @@ import { Brand, Avatar } from "./ui";
 import { type Stage, useStage } from "./useStage";
 import { Messages } from "./Messages";
 import { Arena } from "./Arena";
+import { Backdrop, Count } from "./Motion";
 
 const pages = { Lobby: Home, Friends: Users, History: Clock };
 type Page = keyof typeof pages;
@@ -49,7 +51,10 @@ function Results({ rows }: { rows: Match[] }) {
               {match.score} <span className="dim">–</span> {match.against}
             </b>
             <span className="rating">
-              {signed(match.delta)} <small>{match.rating} Elo</small>
+              <span className={"delta " + (match.delta > 0 ? "positive" : match.delta < 0 ? "negative" : "")}>
+                {signed(match.delta)}
+              </span>{" "}
+              <small>{match.rating} Elo</small>
             </span>
           </div>
         ))
@@ -64,7 +69,7 @@ function Friends({ stage, full, manage }: { stage: Stage; full: boolean; manage:
   const [username, type] = useState("");
   const sorted = [...stage.friends].sort((a, b) => Number(b.online) - Number(a.online));
   return (
-    <section className="panel friends">
+    <section className={"panel friends" + (full ? " manage" : "")}>
       <div className="row">
         <h2 className="grow">
           Friends <small>{sorted.filter((f) => f.online).length} online</small>
@@ -141,7 +146,9 @@ function Friends({ stage, full, manage }: { stage: Stage; full: boolean; manage:
           <Avatar friend={f} />
           <div className="grow">
             <b>{f.username}</b>
-            <small>{f.inDuel ? "In duel" : f.online ? "Online" : "Offline"}</small>
+            <small className={f.inDuel ? "amber" : f.online ? "positive" : ""}>
+              {f.inDuel ? "In duel" : f.online ? "Online" : "Offline"}
+            </small>
           </div>
           <button
             className={stage.unread.includes(f.userId) ? "new" : ""}
@@ -172,6 +179,7 @@ function Friends({ stage, full, manage }: { stage: Stage; full: boolean; manage:
                 <UserMinus />
               </button>
               <button
+                className="danger"
                 title="Block"
                 aria-label={"Block " + f.username}
                 onClick={() => {
@@ -196,6 +204,10 @@ export function House({ session, demo }: { session: Session; demo?: Fixture }) {
   const peer = friends.find((f) => f.userId === stage.dm);
   const arena = result || game?.phase === "playing" || game?.phase === "paused";
   const opponent = friends.find((f) => (game ?? result)?.players.includes(f.userId))?.username ?? "Opponent";
+  const scene = result ? "summary" : arena ? "arena" : page;
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+  }, [scene]);
   const incoming = game?.phase === "invited" && game.players[1] === session.user.id;
   const manage = () => {
     go("Friends");
@@ -209,7 +221,8 @@ export function House({ session, demo }: { session: Session; demo?: Fixture }) {
     }
   }
   return (
-    <div className="house">
+    <div className={"house" + (arena ? " onstage" : "")}>
+      <Backdrop />
       <header>
         <div className="wrap row">
           <Brand />
@@ -220,6 +233,7 @@ export function House({ session, demo }: { session: Session; demo?: Fixture }) {
                 return (
                   <button
                     key={name}
+                    aria-current={name === page ? "page" : undefined}
                     onClick={() => nav(name)}
                     className={
                       (name === page ? "selected " : "") +
@@ -241,7 +255,7 @@ export function House({ session, demo }: { session: Session; demo?: Fixture }) {
               <b>{session.user.username}</b>
               <small>
                 <Trophy />
-                {history.rating} Elo
+                <Count value={history.rating} /> Elo
               </small>
             </div>
             {!game && (
@@ -256,10 +270,11 @@ export function House({ session, demo }: { session: Session; demo?: Fixture }) {
           </div>
         </div>
       </header>
-      <main className="wrap">
+      <main className="wrap scene" key={scene}>
         {!stage.connected && (
-          <div className="banner" role="status">
-            Reconnecting… {game && "Your place is held for up to 20 seconds."}
+          <div className="banner reconnect" role="status">
+            <WifiOff />
+            <span>Reconnecting… {game && "Your place is held for up to 20 seconds."}</span>
           </div>
         )}
         {game && !arena && (
@@ -305,14 +320,34 @@ export function House({ session, demo }: { session: Session; demo?: Fixture }) {
         ) : page === "Lobby" ? (
           <>
             <section className="hero">
-              <div className="eyebrow">✦ &nbsp; Now playing</div>
+              <Backdrop scenic />
+              <div className="marquee">
+                <div className="eyebrow">✦ &nbsp; Now playing</div>
+                <small className={!stage.connected || game ? "waiting" : ""}>
+                  {!stage.connected
+                    ? "Connecting"
+                    : game?.phase === "queued"
+                      ? "In queue"
+                      : game
+                        ? "Invite pending"
+                        : "Lobby open"}
+                </small>
+              </div>
               <h1>
                 Animation <em>Duel</em>
               </h1>
-              <p>Know your animated films? Put it to the test.</p>
+              <p>Animated film trivia for two. Bragging rights for one.</p>
               <div className="row rules">
-                <Users />1 vs 1 <Layers />5 rounds <Timer />
-                15s each
+                <span>
+                  <Users />1 vs 1
+                </span>
+                <span>
+                  <Layers />5 rounds
+                </span>
+                <span>
+                  <Timer />
+                  15s each
+                </span>
               </div>
               <button
                 className="primary"
@@ -320,7 +355,7 @@ export function House({ session, demo }: { session: Session; demo?: Fixture }) {
                 onClick={() => void stage.command((s) => s.emitWithAck("duel:queue", {}))}
               >
                 <Swords />
-                Join friends’ queue
+                {game?.phase === "queued" ? "In the queue" : "Join friends’ queue"}
               </button>
             </section>
             <div className="columns">
@@ -344,7 +379,9 @@ export function House({ session, demo }: { session: Session; demo?: Fixture }) {
               <section className="panel">
                 <div className="row">
                   <h2 className="grow">Match history</h2>
-                  <strong className="gold">{history.rating} Elo</strong>
+                  <strong className="gold">
+                    <Count value={history.rating} /> Elo
+                  </strong>
                 </div>
                 <p>Up to 50 recent duels</p>
                 <Results rows={history.matches} />

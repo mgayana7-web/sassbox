@@ -5,7 +5,9 @@ import { loginSchema, registerSchema } from "@sassbox/shared";
 import { refresh, signIn, type Fixture, type Session } from "./client";
 import { House } from "./House";
 import { Brand } from "./ui";
+import { Backdrop } from "./Motion";
 import "./style.css";
+import "./motion.css";
 
 function Auth() {
   const [register, mode] = useState(false);
@@ -28,6 +30,7 @@ function Auth() {
   }
   return (
     <main className="entry">
+      <Backdrop scenic />
       <Brand />
       <section className="pitch">
         <div className="eyebrow">
@@ -43,81 +46,85 @@ function Auth() {
           <br className="wide" /> Quick answers, sharp wit, and a little sass.
         </p>
       </section>
-      <form className="ticket" onSubmit={submit}>
-        <div className="ornament" aria-hidden="true">
-          ✦
-        </div>
-        <h2>{register ? "Join the show" : "Welcome back"}</h2>
-        <p>{register ? "Create your SassBox account." : "Sign in to enter the lobby."}</p>
-        {register && (
+      <div className="admission">
+        <form className="ticket" onSubmit={submit}>
+          <div className="ornament" aria-hidden="true">
+            ✦ &nbsp; Admit one &nbsp; ✦
+          </div>
+          <h2>{register ? "Join the show" : "Welcome back"}</h2>
+          <p>{register ? "Create your SassBox account." : "Sign in to enter the lobby."}</p>
+          {register && (
+            <label>
+              Username
+              <div className="field">
+                <UserRound />
+                <input
+                  name="username"
+                  required
+                  autoComplete="username"
+                  placeholder="Your screen name"
+                  pattern="[a-zA-Z0-9_]{3,30}"
+                  title="3–30 letters, numbers or underscores"
+                />
+              </div>
+            </label>
+          )}
           <label>
-            Username
+            Email address
             <div className="field">
-              <UserRound />
-              <input
-                name="username"
-                required
-                autoComplete="username"
-                placeholder="Your screen name"
-                pattern="[a-zA-Z0-9_]{3,30}"
-                title="3–30 letters, numbers or underscores"
-              />
+              <Mail />
+              <input type="email" name="email" placeholder="you@example.com" autoComplete="email" required />
             </div>
           </label>
-        )}
-        <label>
-          Email address
-          <div className="field">
-            <Mail />
-            <input type="email" name="email" placeholder="you@example.com" autoComplete="email" required />
-          </div>
-        </label>
-        <label>
-          Password
-          <div className="field">
-            <LockKeyhole />
-            <input
-              type={visible ? "text" : "password"}
-              name="password"
-              required
-              minLength={12}
-              maxLength={128}
-              placeholder={register ? "At least 12 characters" : "Enter your password"}
-              autoComplete={register ? "new-password" : "current-password"}
-            />
-            <button
-              type="button"
-              aria-label={visible ? "Hide password" : "Show password"}
-              onClick={() => show(!visible)}
-            >
-              {visible ? <EyeOff /> : <Eye />}
-            </button>
-          </div>
-        </label>
-        {error && (
-          <p className="error" role="alert">
-            {error}
-          </p>
-        )}
-        <button className="primary" disabled={busy}>
-          {busy ? "One moment…" : register ? "Create account" : "Sign in"}
-          <ArrowRight size={19} />
-        </button>
-        <div className="stub">
-          {register ? "Already a member?" : "New to SassBox?"}{" "}
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => {
-              mode(!register);
-              warn("");
-              show(false);
-            }}
-          >
-            {register ? "Sign in" : "Create account"}
+          <label>
+            Password
+            <div className="field">
+              <LockKeyhole />
+              <input
+                type={visible ? "text" : "password"}
+                name="password"
+                required
+                minLength={12}
+                maxLength={128}
+                placeholder={register ? "12+ characters" : "Enter your password"}
+                autoComplete={register ? "new-password" : "current-password"}
+              />
+              <button
+                type="button"
+                aria-label={visible ? "Hide password" : "Show password"}
+                onClick={() => show(!visible)}
+              >
+                {visible ? <EyeOff /> : <Eye />}
+              </button>
+            </div>
+          </label>
+          {error && (
+            <p className="error" role="alert">
+              {error}
+            </p>
+          )}
+          <button className="primary" disabled={busy}>
+            {busy ? "One moment…" : register ? "Create account" : "Sign in"}
+            <ArrowRight size={19} />
           </button>
-        </div>
-      </form>
+          <div className="stub">
+            <div>
+              {register ? "Already a member?" : "New to SassBox?"}{" "}
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  mode(!register);
+                  warn("");
+                  show(false);
+                }}
+              >
+                {register ? "Sign in" : "Create account"}
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
     </main>
   );
 }

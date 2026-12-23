@@ -1,7 +1,16 @@
-import { useEffect, useState } from "react";
-import { Flag, RotateCw, Trophy } from "lucide-react";
+import { useState } from "react";
+import { Flag, LockKeyhole, RotateCw, Trophy, WifiOff } from "lucide-react";
 import type { PublicUser } from "@sassbox/shared";
+import { Clock, Count, useSeconds } from "./Motion";
 import type { Stage } from "./useStage";
+
+const asides = [
+  "The popcorn is quiet. You have the floor.",
+  "A bold second act. Even the ushers are leaning in.",
+  "The plot thickens. So does the queue at concessions.",
+  "Somewhere, a very small orchestra is tuning up.",
+  "Last reel. Make the credits worth sitting through.",
+];
 
 export function Arena({
   stage,
@@ -15,66 +24,79 @@ export function Arena({
   back: () => void;
 }) {
   const { game, result, review, connected } = stage;
-  const [now, tick] = useState(Date.now);
-  const [choice, choose] = useState<{ key: string; option: number }>();
-  useEffect(() => {
-    if (!game) return;
-    const timer = setInterval(() => tick(Date.now()), 100);
-    return () => clearInterval(timer);
-  }, [game]);
-  const match = result ?? game!;
+  const [choice, choose] = useState<{ key: string; option: number; pending: boolean }>();
+  const seconds = useSeconds(game?.deadline);
+  const match = result ?? game;
+  if (!match) return null;
   const i = match.players.indexOf(player.id);
-  const seconds = game ? Math.max(0, Math.ceil((game.deadline - now) / 1000)) : 0;
   const key = match.duelId + "-" + game?.round;
-  const selected = choice?.key === key ? choice.option : undefined;
-  const locked = selected !== undefined || game?.submitted;
-  const caption = review?.duelId === match.duelId && (
-    <aside className="critic" aria-live="polite">
-      <small>
-        Round {review.round} · {review.answer && "Answer · " + review.answer}
-      </small>
-      <em>“{review.banter}”</em>
+  const selection = choice?.key === key ? choice : undefined;
+  const locked = !!selection || game?.submitted;
+  const paused = game?.phase === "paused";
+
+  const resolved = review?.duelId === match.duelId ? review : undefined;
+  const line =
+    resolved?.banter.trim() ||
+    (result ? "The credits roll. The debate in the lobby begins." : asides[(game?.round ?? 1) - 1]);
+  const caption = (
+    <aside className="critic" aria-live="polite" aria-atomic="true">
+      <div className="eyebrow">{resolved ? "The critic" : "The projectionist"}</div>
+      <em key={line}>“{line}”</em>
+      {resolved?.answer && (
+        <small>
+          Round {resolved.round} answer · {resolved.answer}
+        </small>
+      )}
     </aside>
   );
   const score = (
-    <div className="score row">
+    <div className="score">
       <div>
         <small>{player.username} · You</small>
-        <strong>{match.scores[i]}</strong>
+        <strong>
+          <Count value={match.scores[i]} />
+        </strong>
       </div>
-      {result ? (
-        <Trophy className="gold" />
+      {game ? (
+        <Clock key={game.deadline} deadline={game.deadline} paused={paused} seconds={seconds} />
       ) : (
-        <div
-          className="clock"
-          style={{
-            background: "conic-gradient(#efbc5d " + Math.min(100, (seconds / 15) * 100) + "%,#ffffff20 0)",
-          }}
-        >
-          <b>{seconds}s</b>
+        <div className="laurels">
+          <Trophy />
         </div>
       )}
       <div>
         <small>{opponent}</small>
-        <strong>{match.scores[1 - i]}</strong>
+        <strong>
+          <Count value={match.scores[1 - i]} />
+        </strong>
       </div>
     </div>
   );
 
-  if (result)
+  if (result) {
+    const outcome = !result.winner ? "draw" : result.winner === player.id ? "win" : "loss";
+    const record = stage.history.matches.find((row) => row.duelId === result.duelId);
     return (
-      <section className="arena summary panel">
+      <section className={"arena summary panel " + outcome}>
         <div className="eyebrow">✦ &nbsp; Final score &nbsp; ✦</div>
-        <h1>{!result.winner ? "A draw" : result.winner === player.id ? "You won!" : "You lost"}</h1>
+        <h1>{outcome === "draw" ? "A draw" : outcome === "win" ? "You won!" : "You lost"}</h1>
         {score}
         <p>
           {result.reason === "timeout"
             ? "Reconnect window expired"
             : result.reason === "forfeit"
               ? "Ended by forfeit"
-              : "Five rounds complete"}{" "}
-          · {result.ratings[i]} Elo
+              : "Five rounds complete"}
         </p>
+        <div className="final-rating">
+          <Count value={result.ratings[i]} /> Elo
+          {record && (
+            <span className={"delta " + (record.delta < 0 ? "negative" : record.delta > 0 ? "positive" : "")}>
+              {record.delta > 0 ? "+" : ""}
+              {record.delta}
+            </span>
+          )}
+        </div>
         {caption}
         <div className="row actions">
           <button
@@ -92,45 +114,57 @@ export function Arena({
         </div>
       </section>
     );
+  }
 
   if (!game) return null;
   return (
     <section className="arena">
-      <div className="eyebrow">Round {game.round} of 5</div>
+      <div className="eyebrow round">Round {game.round} of 5</div>
       {score}
-      {game.phase === "paused" ? (
-        <div className="banner" role="status">
-          Duel paused · Waiting for reconnection · {seconds}s remaining
+      {paused ? (
+        <div className="banner reconnect pause" role="status">
+          <WifiOff />
+          <span>Duel paused · Waiting for reconnection</span>
+          <strong>{seconds}s remaining</strong>
         </div>
       ) : (
         <div className="question" key={key}>
-          <div className="eyebrow">✦ &nbsp; {game.question?.difficulty} &nbsp; ✦</div>
+          <div className="ornament">✦ &nbsp; {game.question?.difficulty} &nbsp; ✦</div>
           <h2>{game.question?.prompt}</h2>
           <div className="choices">
-            {game.question?.options.map((text, option) => (
-              <button
-                key={option}
-                className={selected === option ? "picked" : ""}
-                disabled={!connected || locked || !seconds}
-                onClick={async () => {
-                  choose({ key, option });
-                  const accepted = await stage.command((s) =>
-                    s.emitWithAck("duel:answer", { duelId: game.duelId, round: game.round, option }),
-                  );
-                  if (!accepted) choose((prev) => (prev?.key === key ? undefined : prev));
-                }}
-              >
-                <span>{"ABCD"[option]}</span>
-                {text}
-              </button>
-            ))}
+            {game.question?.options.map((text, option) => {
+              const picked = selection?.option === option;
+              return (
+                <button
+                  key={option}
+                  className={picked ? "picked" : ""}
+                  aria-pressed={picked}
+                  disabled={!connected || locked || !seconds}
+                  onClick={async () => {
+                    choose({ key, option, pending: true });
+                    const accepted = await stage.command((s) =>
+                      s.emitWithAck("duel:answer", { duelId: game.duelId, round: game.round, option }),
+                    );
+                    choose((prev) =>
+                      prev?.key !== key ? prev : accepted ? { ...prev, pending: false } : undefined,
+                    );
+                  }}
+                >
+                  <span>{picked && !selection.pending ? <LockKeyhole /> : "ABCD"[option]}</span>
+                  <b>{text}</b>
+                </button>
+              );
+            })}
           </div>
-          <small aria-live="polite">
-            {locked
-              ? "Answer locked · Waiting for the other player"
-              : !seconds
-                ? "Time’s up"
-                : "Choose one answer"}
+          <small className={locked ? "locked" : ""} aria-live="polite">
+            {locked && <LockKeyhole />}
+            {selection?.pending
+              ? "Submitting…"
+              : locked
+                ? "Answer locked · Waiting for the other player"
+                : !seconds
+                  ? "Time’s up"
+                  : "Choose one answer"}
           </small>
         </div>
       )}

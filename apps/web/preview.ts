@@ -2,7 +2,7 @@ import type { Fixture, Friend, Match } from "./client";
 
 export function fixture(page: string): Fixture {
   const session = { user: { username: "marlo", id: "me", email: "preview@example.org" }, accessToken: "" };
-  const friends: Friend[] = ["sundrop", "lumiere", "theodore", "november"].map((username, i) => ({
+  const friends: Friend[] = ["sundrop", "bluehour", "theodore", "november"].map((username, i) => ({
     userId: String(i),
     username,
     online: i < 3,
@@ -30,7 +30,7 @@ export function fixture(page: string): Fixture {
     recipientId: i === 1 ? "0" : "me",
     createdAt: new Date(Date.now() - (3 - i) * 60000).toISOString(),
   }));
-  const duel = { duelId: "preview", players: ["me", "0"] };
+  const duel = { duelId: "0", players: ["me", "0"] };
   return {
     session,
     friends,

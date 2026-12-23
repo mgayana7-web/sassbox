@@ -12,7 +12,9 @@ import {
   type Contact,
 } from "./client";
 
-type Review = Parameters<ServerToClientEvents["duel:resolved"]>[0] & { answer?: string };
+type Review = Pick<Parameters<ServerToClientEvents["duel:resolved"]>[0], "duelId" | "round" | "banter"> & {
+  answer?: string;
+};
 export function useStage(session: Session, demo?: Fixture) {
   const [friends, setFriends] = useState<Friend[]>(demo?.friends ?? []);
   const [contacts, setContacts] = useState<Contact[]>([]);
@@ -112,8 +114,10 @@ export function useStage(session: Session, demo?: Fixture) {
       if (state.phase === "cancelled") say("Lobby closed.");
     });
     live.on("duel:resolved", (data) => {
-      const q = last.current?.question;
-      critique({ ...data, answer: q?.options[data.correctIndex] });
+      const current = last.current;
+      if (current?.duelId !== data.duelId || current.round !== data.round) return;
+      const { duelId, round, banter } = data;
+      critique({ duelId, round, banter, answer: current.question?.options[data.correctIndex] });
     });
     live.on("duel:finished", (data) => {
       last.current = undefined;

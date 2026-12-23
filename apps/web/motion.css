@@ -1,0 +1,304 @@
+/* Composited scenery. All gradient and noise textures stay fixed within their layers. */
+.backdrop,
+.backdrop > *,
+.backdrop::after,
+.backdrop::before {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.backdrop {
+  z-index: -1;
+  isolation: isolate;
+  overflow: hidden;
+  contain: paint;
+}
+.house > .backdrop {
+  position: fixed;
+}
+.backdrop::before,
+.backdrop::after {
+  content: "";
+}
+.panorama {
+  background: url(/theater.webp) center 26% / cover;
+  transform-origin: 32% 42%;
+  animation: drift 32s ease-in-out alternate infinite;
+}
+.backdrop::before {
+  background:
+    radial-gradient(ellipse at 50% -18%, #7f668b46, transparent 66%),
+    linear-gradient(150deg, #251c3e4d, transparent 68%);
+}
+.backdrop::after {
+  background:
+    radial-gradient(ellipse at center, transparent 38%, #08051463 100%),
+    url(/grain.svg) repeat;
+  opacity: 0.075;
+}
+.dust {
+  background-image:
+    radial-gradient(circle at 23% 14%, #ffdf98 0.8px, transparent 1.6px),
+    radial-gradient(circle at 74% 35%, #ffdb93 0.6px, transparent 1.1px),
+    radial-gradient(circle at 54% 77%, #ffedbb 0.8px, transparent 1.5px);
+  background-size:
+    263px 241px,
+    141px 197px,
+    323px 279px;
+  opacity: 0.25;
+  mask-image: linear-gradient(#000, transparent 95%);
+}
+.beam {
+  inset: -8% auto auto 7%;
+  width: 46%;
+  height: 118%;
+  transform-origin: 50% 0%;
+  background: conic-gradient(
+    from 159deg at 50% 0%,
+    transparent 0deg,
+    #f2cdf208 6deg,
+    #ffddb82b 15deg,
+    #fff0ce3b 21deg,
+    #ebdbff1a 29deg,
+    transparent 41deg
+  );
+  mask-image: linear-gradient(#000, transparent 93%);
+  opacity: 0.45;
+  transform: rotate(-24deg);
+  animation: pan-left 19s ease-in-out infinite alternate;
+}
+.beam.right {
+  left: auto;
+  right: 7%;
+  transform: rotate(27deg);
+  animation: pan-right 23s ease-in-out infinite alternate;
+}
+.scenic .beam {
+  left: 7%;
+  height: 91%;
+  top: -45%;
+  opacity: 0.72;
+  transform-origin: 50% 100%;
+}
+.scenic .beam.right {
+  left: 12%;
+  right: auto;
+}
+.scenic .beam {
+  background: conic-gradient(
+    from -12deg at 50% 100%,
+    transparent,
+    #ffeec428 6deg,
+    #ffecc769 12deg,
+    #ffdaa311 19deg,
+    transparent 24deg
+  );
+  mask-image: linear-gradient(transparent, #000 65%, transparent 99%);
+}
+.scenic::after {
+  z-index: 1;
+  opacity: 1;
+  background: var(--shade);
+}
+.scenic .dust {
+  opacity: 0.5;
+}
+.house.onstage .beam {
+  opacity: 0.78;
+}
+.hero .scenic {
+  transform: scaleX(-1);
+}
+.scene {
+  animation: reveal 0.48s cubic-bezier(0.18, 0.75, 0.2, 1) both;
+}
+.question,
+.summary {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.question::after,
+.summary::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 26%, #ffdda744 48%, transparent 69%);
+  animation: wipe 0.78s ease-out both;
+}
+.question {
+  animation: reveal 0.35s ease-out;
+}
+.critic em,
+.reconnect,
+.toast {
+  animation: fade 0.34s ease-out;
+}
+.drawer[open] {
+  animation: slide-in 0.32s cubic-bezier(0.22, 0.76, 0.25, 1);
+}
+.drawer[open]::backdrop {
+  animation: fade 0.3s both;
+}
+button,
+.preview a {
+  transition:
+    transform 0.18s ease,
+    opacity 0.2s;
+}
+button:not(:disabled):active,
+.primary:not(:disabled):active,
+.choices button:not(:disabled):active {
+  transform: translateY(2px) scale(0.985);
+}
+.choices .picked {
+  animation: stamp 0.28s ease-out;
+}
+
+@keyframes drift {
+  from {
+    transform: scale(1.006);
+  }
+  to {
+    transform: scale(1.063) translate3d(-0.45%, 0.25%, 0);
+  }
+}
+@keyframes pan-left {
+  from {
+    transform: rotate(-34deg);
+  }
+  to {
+    transform: rotate(-12deg);
+  }
+}
+@keyframes pan-right {
+  from {
+    transform: rotate(34deg);
+  }
+  to {
+    transform: rotate(14deg);
+  }
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 9px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes wipe {
+  from {
+    transform: translate3d(-100%, 0, 0);
+  }
+  to {
+    transform: translate3d(100%, 0, 0);
+  }
+}
+@keyframes stamp {
+  40% {
+    transform: scale(0.976);
+  }
+  80% {
+    transform: scale(1.005);
+  }
+}
+@keyframes slide-in {
+  from {
+    transform: translate3d(100%, 0, 0);
+    opacity: 0.35;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+.count,
+.reels {
+  display: inline-flex;
+  vertical-align: middle;
+  line-height: 1.1;
+}
+.reels {
+  flex-direction: row-reverse;
+}
+.digit {
+  display: inline-block;
+  width: 1ch;
+  height: 1.1em;
+  overflow: hidden;
+}
+.digit > span {
+  display: block;
+  white-space: pre;
+  text-align: center;
+  transform: translate3d(0, calc(-1.1em * var(--number)), 0);
+  transition: transform 0.52s cubic-bezier(0.18, 0.78, 0.22, 1);
+  animation: roll 0.62s cubic-bezier(0.18, 0.78, 0.22, 1);
+}
+@keyframes roll {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* Two clipped half rings drain in sequence. A late join seeks directly to its server offset. */
+.arc {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  clip-path: inset(0 50% 0 0);
+}
+.arc + .arc {
+  clip-path: inset(0 0 0 50%);
+}
+.arc::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 4px solid currentColor;
+  clip-path: inset(0 50% 0 0);
+  animation: drain var(--half) linear var(--offset) both;
+}
+.arc + .arc::before {
+  clip-path: inset(0 0 0 50%);
+  animation-delay: calc(var(--half) + var(--offset));
+}
+@keyframes drain {
+  to {
+    transform: rotate(-180deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after,
+  dialog::backdrop {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+  .question::after,
+  .summary::after {
+    display: none;
+  }
+  .arc::before {
+    transform: rotate(clamp(-180deg, calc(-360deg * var(--progress)), 0deg));
+  }
+  .arc + .arc::before {
+    transform: rotate(clamp(-180deg, calc(180deg - 360deg * var(--progress)), 0deg));
+  }
+}
