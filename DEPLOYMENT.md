@@ -61,9 +61,10 @@ unless `TEST_MONGODB_URI` points to an isolated test server. Never use a product
    at `/socket.io/`. Review proxy IP handling before scaling or changing the network topology.
 3. For [Vercel build settings](https://vercel.com/docs/builds/configure-a-build),
    use the repository root, Node 24, install `npm ci --include=dev`, build `npm run build`
-   and publish `apps/web/dist`. Set only the public HTTPS API origin in `VITE_API_URL`
-   at build time. The Vercel build requires VITE_API_URL. Use the Render origin
-   without /api or /auth. Redeploy after changing it. For an existing Vercel
+   and publish `apps/web/dist`. On `https://sassbox.vercel.app` the client defaults
+   to `https://sassbox-api.onrender.com`. For other split deployments set
+   `VITE_API_URL` to the API HTTPS origin without /api or /auth at build time.
+   Redeploy after changing it. For an existing Vercel
    site, set CLIENT_ORIGIN on Render to the exact Vercel production origin.
 4. Prefer same-site HTTPS domains such as `play.example.org` and `api.example.org`.
    Unrelated hosting domains may cause browsers to block refresh cookies. Verify

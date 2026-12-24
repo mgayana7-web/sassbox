@@ -38,9 +38,11 @@ export type Fixture = {
 };
 export type Live = Socket<ServerToClientEvents, ClientToServerEvents>;
 
-const base = (
-  import.meta.env.VITE_API_URL || (import.meta.env.DEV ? "http://localhost:4000" : location.origin)
-).replace(/\/$/, "");
+const configured = import.meta.env.VITE_API_URL?.trim().replace(/\/$/, "");
+// Only the public SassBox frontend defaults to our separate Render service.
+const base = location.origin === "https://sassbox.vercel.app" && (!configured || configured === location.origin)
+  ? "https://sassbox-api.onrender.com"
+  : configured || (import.meta.env.DEV ? "http://localhost:4000" : location.origin);
 export const connect = (token: string): Live =>
   io(base, {
     auth: { token },
