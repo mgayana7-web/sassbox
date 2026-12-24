@@ -62,14 +62,23 @@ unless `TEST_MONGODB_URI` points to an isolated test server. Never use a product
 3. For [Vercel build settings](https://vercel.com/docs/builds/configure-a-build),
    use the repository root, Node 24, install `npm ci --include=dev`, build `npm run build`
    and publish `apps/web/dist`. Set only the public HTTPS API origin in `VITE_API_URL`
-   at build time. Rebuild after changing it. When omitted in production, the app uses
-   its own origin, which requires forwarding `/auth`, `/api` and `/socket.io/` to the API.
+   at build time. The Vercel build requires VITE_API_URL. Use the Render origin
+   without /api or /auth. Redeploy after changing it. For an existing Vercel
+   site, set CLIENT_ORIGIN on Render to the exact Vercel production origin.
 4. Prefer same-site HTTPS domains such as `play.example.org` and `api.example.org`.
    Unrelated hosting domains may cause browsers to block refresh cookies. Verify
    registration, reload, live DM, invite, reconnect, match history and logout on the
    final origins. Confirm that `?preview=duel` cannot bypass sign-in in production.
 
 Never put secrets in `VITE_*`, the web output, workflow files or committed environment files.
+
+## Optional single-host deployment
+
+To serve everything on one Render web service, build with
+`npm ci --include=dev && npm run build`, start with `npm run api`, set
+`SERVE_WEB=true` and omit VITE_API_URL. Set CLIENT_ORIGIN to the service's
+public HTTPS origin. Open /signup on that host. This keeps refresh cookies
+and Socket.IO on the website origin. Leave SERVE_WEB unset for a separate API.
 
 ## Before opening registration
 

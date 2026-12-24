@@ -21,7 +21,7 @@
     --bg 0.6s;
 }
 .tour-controls {
-  position: fixed;
+  position: absolute;
 }
 .account input {
   scroll-margin-top: 90px;

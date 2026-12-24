@@ -56,7 +56,7 @@ export function failure(status: number) {
         400: "Check the details and try again.",
         401: "Sign in again to continue.",
         403: "This action is unavailable. Check your friendship status.",
-        404: "No player found with that username.",
+        404: "The requested item was not found.",
         409: "That action is no longer available.",
         429: "Too many attempts. Please wait a minute.",
       } as Record<number, string>
@@ -75,7 +75,7 @@ async function post(path: string, body?: object) {
   const res = await fetch(base + "/auth/" + path, {
     method: "POST",
     credentials: "include",
-    signal: AbortSignal.timeout(8000),
+    signal: AbortSignal.timeout(path === "refresh" ? 8000 : 75000),
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body ?? {}),
   }).catch(() => {
@@ -85,7 +85,12 @@ async function post(path: string, body?: object) {
         : "Cannot reach SassBox. Check your connection and try again.",
     );
   });
+  if (res.status === 404 || res.status === 405 || (res.ok && path !== "logout" &&
+      !res.headers.get("content-type")?.includes("application/json"))) {
+    throw Error("Account service unavailable. The website could not reach its sign-in API.");
+  }
   if (!res.ok) {
+    if (res.status === 403) throw Error("This website address is not authorized to sign in.");
     if (path === "refresh" && res.status === 401) setSession(null);
     throw Error(
       res.status === 409
@@ -97,6 +102,7 @@ async function post(path: string, body?: object) {
   }
   if (path === "logout") return;
   const session: Session = await res.json();
+  if (!session?.user?.id || !session.accessToken) throw Error("Account service returned an invalid session.");
   setSession(session);
   return session;
 }
@@ -129,6 +135,7 @@ export async function api<T>(path: string, body?: object, retry = true): Promise
     if (current === session) await refresh();
     if (current?.user.id === session.user.id) return api(path, body, false);
   }
+  if (path === "request" && res.status === 404) throw Error("No player found with that username.");
   if (!res.ok) throw Error(failure(res.status));
   return res.status === 204 ? (undefined as T) : res.json();
 }
