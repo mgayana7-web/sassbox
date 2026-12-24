@@ -103,25 +103,18 @@ test("auth with MongoDB", { skip: uri ? false : "set TEST_MONGODB_URI" }, async 
   });
 });
 
-test("email confirmation precedes signup, expires and is single use", {skip: !uri}, async t => {
+test("production registration immediately starts a session and rejects duplicates", {skip: !uri}, async t => {
   const client = new MongoClient(uri!);
-  const db = client.db("email_test_" + new ObjectId());
+  const db = client.db("signup_test_" + new ObjectId());
   const env = {...process.env};
-  const network = globalThis.fetch;
-  let code = "";
   Object.assign(process.env, {
-    NODE_ENV:"production", EMAIL_VERIFICATION:"false", CLIENT_ORIGIN:"https://play.example.org",
-    RESEND_API_KEY:"test", EMAIL_FROM:"test@example.org",
+    NODE_ENV:"production", CLIENT_ORIGIN:"https://play.example.org",
     JWT_ACCESS_SECRET:"a".repeat(40), JWT_REFRESH_SECRET:"b".repeat(40)
   });
-  globalThis.fetch = async (endpoint, init) => {
-    assert.equal(String(endpoint), "https://api.resend.com/emails");
-    code = JSON.parse(String(init?.body)).text.match(/\d{6}/)[0];
-    return Response.json({id:"test"});
-  };
-  const server = createApp(db).listen(0, "127.0.0.1");
-  globalThis.fetch = network;
-  process.env = env;
+  const server = (() => {
+    try { return createApp(db).listen(0, "127.0.0.1"); }
+    finally { process.env = env; }
+  })();
   t.after(async () => {
     server.close();
     try { await db.dropDatabase(); } finally { await client.close(); }
@@ -129,23 +122,16 @@ test("email confirmation precedes signup, expires and is single use", {skip: !ur
   await once(server,"listening");
   const address = server.address();
   assert.ok(address && typeof address !== "string");
-  const post = (extra = {}) => fetch("http://127.0.0.1:" + address.port + "/auth/register", {
-    method:"POST",headers:{"Content-Type":"application/json",origin:"https://play.example.org"},body:JSON.stringify({...account,...extra})
+  const post = () => fetch("http://127.0.0.1:" + address.port + "/auth/register", {
+    method:"POST",headers:{"Content-Type":"application/json",origin:"https://play.example.org"},body:JSON.stringify(account)
   });
-  const pending = await post();
-  assert.equal(pending.status,202);
-  assert.deepEqual(await pending.json(),{verificationRequired:true});
-  assert.equal(pending.headers.get("set-cookie"),null);
-  assert.equal(await db.collection("users").countDocuments(),0);
-  assert.equal((await post()).status,429);
-  assert.equal((await post({code:code==="000000"?"111111":"000000"})).status,422);
-  await db.collection("emailChallenges").updateMany({},{$set:{ expiresAt:new Date(0),resendAt:new Date(0) }});
-  assert.equal((await post({code})).status,422);
-  assert.equal((await post()).status,202);
-  const confirmed = await post({code});
-  assert.equal(confirmed.status,201);
-  assert.match(confirmed.headers.get("set-cookie")!, /HttpOnly; Secure; SameSite=None/i);
-  assert.equal(confirmed.headers.get("cache-control"),"no-store");
-  assert.equal(await db.collection("emailChallenges").countDocuments(),0);
-  assert.equal((await post({code})).status,409);
+  const response = await post();
+  assert.equal(response.status, 201);
+  assert.match(response.headers.get("set-cookie")!, /HttpOnly; Secure; SameSite=None/i);
+  assert.equal(response.headers.get("cache-control"), "no-store");
+  const session = await response.json();
+  assert.ok(session.accessToken);
+  assert.equal(session.user.username, "player_1");
+  assert.equal((await post()).status, 409);
+  assert.equal(await db.collection("users").countDocuments(), 1);
 });

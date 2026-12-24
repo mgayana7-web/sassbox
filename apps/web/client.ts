@@ -86,8 +86,6 @@ async function post(path: string, body?: object) {
     );
   });
   if (!res.ok) {
-    if (path === "register" && res.status === 422) throw Error("Code invalid or expired. Try again or request a new code.");
-    if (path === "register" && res.status === 503) throw Error("Registration unavailable. Check email delivery settings or try again later.");
     if (path === "refresh" && res.status === 401) setSession(null);
     throw Error(
       res.status === 409
@@ -97,7 +95,7 @@ async function post(path: string, body?: object) {
           : failure(res.status),
     );
   }
-  if (path === "logout" || (path === "register" && res.status === 202)) return;
+  if (path === "logout") return;
   const session: Session = await res.json();
   setSession(session);
   return session;

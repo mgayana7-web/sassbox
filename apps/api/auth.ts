@@ -1,4 +1,3 @@
-import { emailVerification } from "./verification.js";
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { hash, verify } from "@node-rs/argon2";
 import { loginSchema, registerSchema, userSchema, type PublicUser } from "@sassbox/shared";
@@ -52,7 +51,6 @@ export function authRouter(database: () => Db, revoke: (sid: string) => void) {
   const key = Buffer.from(secret(process.env.JWT_ACCESS_SECRET));
   const refreshKey = secret(process.env.JWT_REFRESH_SECRET);
   if (key.toString() === refreshKey) throw new Error("JWT secrets must be distinct");
-  const verification = emailVerification(database, refreshKey);
   const digest = (value: string) => createHmac("sha256", refreshKey).update(value).digest("hex");
   const cookie = {
     httpOnly: true, path: "/auth", secure: production,
@@ -103,15 +101,6 @@ export function authRouter(database: () => Db, revoke: (sid: string) => void) {
     if (!input.success) return res.status(400).json({ error: "Invalid registration" });
     const { email, username, password } = input.data;
     const { users } = await store();
-    if (verification.enabled) {
-      if (await users.findOne({ $or: [{ email }, { username }] }, { projection: { _id: 1 } }))
-        return res.status(409).json({ error: "Email or username unavailable" });
-      if (req.body.code === undefined) {
-        if (!await verification.send(email)) return res.sendStatus(429);
-        return res.status(202).json({ verificationRequired: true });
-      }
-      if (!await verification.consume(email, req.body.code)) return res.sendStatus(422);
-    }
     const user: User = {
       _id: new ObjectId(), email, username, createdAt: new Date(),
       passwordHash: await hash(password, { memoryCost: 19456, timeCost: 2, parallelism: 1 }),

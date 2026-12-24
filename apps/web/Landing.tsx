@@ -66,7 +66,6 @@ function Account({ register }: { register: boolean }) {
   const [visible, show] = useState(false);
   const [error, warn] = useState("");
   const [busy, wait] = useState(false);
-  const [verify, setVerify] = useState(false);
   const [length, measure] = useState(0);
   const [errors, validate] = useState<Record<string, string>>({});
   const fields = [
@@ -74,7 +73,7 @@ function Account({ register }: { register: boolean }) {
     { name: "email", label: "Email address", type: "email", icon: Mail, hint: "Enter a valid email address", auto: "email" },
     { name: "password", label: "Password", type: visible ? "text" : "password", icon: KeyRound, hint: "Use 12–128 characters", auto: register ? "new-password" : "current-password" },
   ].slice(register ? 0 : 1);
-  async function submit(event: FormEvent<HTMLFormElement>, resend = false) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
     const data = Object.fromEntries(new FormData(event.currentTarget));
@@ -88,15 +87,7 @@ function Account({ register }: { register: boolean }) {
     wait(true);
     warn("");
     try {
-      const result = await signIn(register ? "register" : "login", verify && !resend
-        ? { ...parsed.data, code: String(data.code ?? "").trim() } : parsed.data);
-      if (register && !result) {
-        setVerify(true);
-        requestAnimationFrame(() => {
-          const field = document.querySelector<HTMLInputElement>("#code");
-          if (field) { field.value = ""; field.focus(); }
-        });
-      }
+      await signIn(register ? "register" : "login", parsed.data);
     } catch (err) {
       warn((err as Error).message);
     } finally { wait(false); }
@@ -104,7 +95,7 @@ function Account({ register }: { register: boolean }) {
   const route = useRoute();
   const target = register ? "/signin" : "/signup/" + themes[route.genre].slug;
   return <form className="account" onFocus={() => edit(true)} onInput={e => checkDraft(e.currentTarget)}
-    onBlur={e => { const form = e.currentTarget; queueMicrotask(() => checkDraft(form)); }} noValidate onSubmit={e=>submit(e,(e.nativeEvent as SubmitEvent).submitter?.id==="resend")} aria-busy={busy}>
+    onBlur={e => { const form = e.currentTarget; queueMicrotask(() => checkDraft(form)); }} noValidate onSubmit={submit} aria-busy={busy}>
     <h2>{register ? "Create your account" : "Welcome back"}</h2>
     <p>{register ? "Already a player?" : "New to SassBox?"} <a href={target} onClick={e => {
       e.preventDefault();
@@ -116,7 +107,7 @@ function Account({ register }: { register: boolean }) {
         <Icon aria-hidden="true" />
         <input id={name} type={type} name={name} required autoComplete={auto}
           placeholder={name === "email" ? "you@example.com" : name === "username" ? "Your screen name" : register ? "At least 12 characters" : "Enter your password"}
-          readOnly={busy || verify} aria-invalid={!!errors[name]} aria-describedby={name + "-hint"}
+          readOnly={busy} aria-invalid={!!errors[name]} aria-describedby={name + "-hint"}
           onChange={e => {
             if (name === "password") measure(e.target.value.length);
             if (errors[name]) validate({ ...errors, [name]: "" });
@@ -130,19 +121,10 @@ function Account({ register }: { register: boolean }) {
           (length && length < 12 ? (12 - length) + " more characters needed" : "For strength, use several unrelated words."))}
       </small>
     </div>)}
-    {verify && <div className="datum">
-      <label htmlFor="code">Email verification code</label>
-      <div className="line-input"><Mail aria-hidden="true"/>
-        <input id="code" name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="6 digits" required />
-      </div>
-      <small role="status">Check your inbox. Your code expires in 10 minutes.</small>
-      <button type="button" className="link" disabled={busy} onClick={()=>{setVerify(false);warn("")}}>Edit details</button>
-    </div>}
     {error && <p className="negative" role="alert">{error}</p>}
     <button className="primary" disabled={busy}>
-      {busy ? "One moment…" : verify ? "Verify and create account" : register ? "Create account" : "Sign in"} <ArrowRight />
+      {busy ? "One moment…" : register ? "Create account" : "Sign in"} <ArrowRight />
     </button>
-    {verify && <button id="resend" type="submit" className="link" disabled={busy}>Resend after 60 seconds</button>}
   </form>;
 }
 
