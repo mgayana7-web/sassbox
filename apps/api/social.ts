@@ -15,7 +15,7 @@ import { socialStore, SocialError } from "./social-store.js";
 const room = (id: string) => "user:" + id;
 const status = (error: unknown) => error instanceof SocialError ? error.status : 503;
 
-export function social(app: express.Express, database: () => Db, deck: (genre: QuizGenre) => Promise<Bank>, timing?: DuelTiming) {
+export function social(app: express.Express, database: () => Db, deck: (genre: QuizGenre, players: string[]) => Promise<Bank>, timing?: DuelTiming) {
   const auth = authRouter(database, sid => io.in("session:" + sid).disconnectSockets(true));
   const io = new Server<ClientToServerEvents, ServerToClientEvents>({
     cors: { origin: auth.origin, credentials: true },

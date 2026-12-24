@@ -1,3 +1,4 @@
+import { Carousel } from "./Carousel";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowRight, Check, Eye, EyeOff, KeyRound, Mail, Play, UserRound, X } from "lucide-react";
 import { loginSchema, registerSchema, type QuizGenre } from "@sassbox/shared";
@@ -13,7 +14,7 @@ import { Reel } from "./Reel";
 
 // Standalone practice content. Never derived from a live deck or a cached question.
 const practice = {
-  prompt: "A film runs at 24 frames per second. How many frames pass in 2½ seconds?",
+  prompt: "A 24 fps editor cuts 25% from a four-second shot, then removes 12 more frames. How many remain?",
   options: ["48", "54", "60", "72"], solution: 2,
 };
 function Teaser({ genre, close }: { genre: QuizGenre; close: () => void }) {
@@ -51,7 +52,7 @@ function Teaser({ genre, close }: { genre: QuizGenre; close: () => void }) {
       </button>)}
     </div>
     <div role="status">{done ? <>
-      <b className={correct ? "positive" : "negative"}>{correct ? "Correct!" : pick === undefined ? "Time’s up." : "Incorrect."} 24 × 2.5 = 60 frames.</b>
+      <b className={correct ? "positive" : "negative"}>{correct ? "Correct!" : pick === undefined ? "Time’s up." : "Incorrect."} 24 × 3 − 12 = 60 frames.</b>
       <p>Projectionist · {themes[genre].projectionist[correct ? 0 : 1]}</p>
     </> : "Choose A–D or press 1–4. No play token needed."}</div>
   </dialog>;
@@ -65,6 +66,7 @@ function Account({ register }: { register: boolean }) {
   const [visible, show] = useState(false);
   const [error, warn] = useState("");
   const [busy, wait] = useState(false);
+  const [verify, setVerify] = useState(false);
   const [length, measure] = useState(0);
   const [errors, validate] = useState<Record<string, string>>({});
   const fields = [
@@ -72,7 +74,7 @@ function Account({ register }: { register: boolean }) {
     { name: "email", label: "Email address", type: "email", icon: Mail, hint: "Enter a valid email address", auto: "email" },
     { name: "password", label: "Password", type: visible ? "text" : "password", icon: KeyRound, hint: "Use 12–128 characters", auto: register ? "new-password" : "current-password" },
   ].slice(register ? 0 : 1);
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>, resend = false) {
     event.preventDefault();
     if (busy) return;
     const data = Object.fromEntries(new FormData(event.currentTarget));
@@ -86,7 +88,15 @@ function Account({ register }: { register: boolean }) {
     wait(true);
     warn("");
     try {
-      await signIn(register ? "register" : "login", parsed.data);
+      const result = await signIn(register ? "register" : "login", verify && !resend
+        ? { ...parsed.data, code: String(data.code ?? "").trim() } : parsed.data);
+      if (register && !result) {
+        setVerify(true);
+        requestAnimationFrame(() => {
+          const field = document.querySelector<HTMLInputElement>("#code");
+          if (field) { field.value = ""; field.focus(); }
+        });
+      }
     } catch (err) {
       warn((err as Error).message);
     } finally { wait(false); }
@@ -94,7 +104,7 @@ function Account({ register }: { register: boolean }) {
   const route = useRoute();
   const target = register ? "/signin" : "/signup/" + themes[route.genre].slug;
   return <form className="account" onFocus={() => edit(true)} onInput={e => checkDraft(e.currentTarget)}
-    onBlur={e => { const form = e.currentTarget; queueMicrotask(() => checkDraft(form)); }} noValidate onSubmit={submit} aria-busy={busy}>
+    onBlur={e => { const form = e.currentTarget; queueMicrotask(() => checkDraft(form)); }} noValidate onSubmit={e=>submit(e,(e.nativeEvent as SubmitEvent).submitter?.id==="resend")} aria-busy={busy}>
     <h2>{register ? "Create your account" : "Welcome back"}</h2>
     <p>{register ? "Already a player?" : "New to SassBox?"} <a href={target} onClick={e => {
       e.preventDefault();
@@ -106,7 +116,7 @@ function Account({ register }: { register: boolean }) {
         <Icon aria-hidden="true" />
         <input id={name} type={type} name={name} required autoComplete={auto}
           placeholder={name === "email" ? "you@example.com" : name === "username" ? "Your screen name" : register ? "At least 12 characters" : "Enter your password"}
-          aria-invalid={!!errors[name]} aria-describedby={name + "-hint"}
+          readOnly={busy || verify} aria-invalid={!!errors[name]} aria-describedby={name + "-hint"}
           onChange={e => {
             if (name === "password") measure(e.target.value.length);
             if (errors[name]) validate({ ...errors, [name]: "" });
@@ -120,10 +130,19 @@ function Account({ register }: { register: boolean }) {
           (length && length < 12 ? (12 - length) + " more characters needed" : "For strength, use several unrelated words."))}
       </small>
     </div>)}
+    {verify && <div className="datum">
+      <label htmlFor="code">Email verification code</label>
+      <div className="line-input"><Mail aria-hidden="true"/>
+        <input id="code" name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="6 digits" required />
+      </div>
+      <small role="status">Check your inbox. Your code expires in 10 minutes.</small>
+      <button type="button" className="link" disabled={busy} onClick={()=>{setVerify(false);warn("")}}>Edit details</button>
+    </div>}
     {error && <p className="negative" role="alert">{error}</p>}
     <button className="primary" disabled={busy}>
-      {busy ? "One moment…" : register ? "Create account" : "Sign in"} <ArrowRight />
+      {busy ? "One moment…" : verify ? "Verify and create account" : register ? "Create account" : "Sign in"} <ArrowRight />
     </button>
+    {verify && <button id="resend" type="submit" className="link" disabled={busy}>Resend after 60 seconds</button>}
   </form>;
 }
 
@@ -137,7 +156,7 @@ export function Landing() {
   useEffect(() => {
     const shelf = cards.current;
     const card = shelf?.querySelector<HTMLElement>("[aria-pressed=true]");
-    if (shelf && card) shelf.scrollLeft = card.offsetLeft - (shelf.clientWidth - card.offsetWidth)/2;
+    if (shelf && card) shelf.scrollTo({left:card.offsetLeft - (shelf.clientWidth - card.offsetWidth)/2,behavior:tour.posterOnly?"instant":"smooth"});
   },[genre]);
   function teaser(open: boolean) { play(open); tour.practice(open); }
   return <main className="landing" onClick={e => {
@@ -164,14 +183,14 @@ export function Landing() {
       <div className="eyebrow">Choose your world
         <span>{tour.posterOnly ? "Still scenes" : tour.held ? "World held" : tour.paused || tour.editing ? "Tour paused" : "5s tour"}</span>
       </div>
-      <div ref={cards} className="destinations">
+      <Carousel><div ref={cards} className="destinations">
         {reviewWorlds.map(id => <button key={id} aria-pressed={id === genre} className={id}
           style={{"--thumb": "url(/worlds/" + (id === "animation" ? id : themes[id].slug) + "-thumb.webp)"} as React.CSSProperties}
           onClick={() => tour.select(id, true)}>
           <span><b>{themes[id].name}</b><small>{themes[id].tagline}</small></span>
           {genre === id && <Check />}
         </button>)}
-      </div>
+      </div></Carousel>
     </section>}
     {playing && <Teaser genre={genre} close={() => teaser(false)} />}
   </main>;

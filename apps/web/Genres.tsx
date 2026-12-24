@@ -1,3 +1,4 @@
+import { Carousel } from "./Carousel";
 import { QuizGenre } from "@sassbox/shared";
 import { Sparkles, Film, Clapperboard, Newspaper, Tv, MessagesSquare, Globe, Sigma, Atom, PawPrint, type LucideIcon } from "lucide-react";
 import type { Stage } from "./useStage";
@@ -18,7 +19,7 @@ export const shows: Record<QuizGenre, [string, string, LucideIcon]> = {
 
 export function Genres({ stage }: { stage: Stage }) {
   return (
-    <section className="shelf" aria-label="Choose a genre">
+    <Carousel><section className="shelf" aria-label="Choose a genre">
       {QuizGenre.options.map(genre => {
         const [name, tagline, Icon] = shows[genre];
         return <button key={genre} disabled={!!stage.game}
@@ -28,7 +29,7 @@ export function Genres({ stage }: { stage: Stage }) {
           <b>{name}</b><small>{tagline}</small>
         </button>;
       })}
-    </section>
+    </section></Carousel>
   );
 }
 
@@ -37,7 +38,7 @@ export function Token({ quota }: Pick<Stage, "quota">) {
   const clock = [Math.floor(left / 3600), Math.floor(left / 60) % 60, left % 60]
     .map(n => String(n).padStart(2, "0")).join(":");
   return <div className="token" role="timer">
-    {quota === 0 ? "1 play ready · Recharges 6 hours after start" :
+    {quota === 0 ? "1 play ready · 1h recharge · 3h or 6h at peak demand" :
       !quota || !left ? "Checking play availability…" : "Next play in " + clock}
   </div>;
 }

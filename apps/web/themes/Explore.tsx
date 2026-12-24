@@ -1,4 +1,4 @@
-import { nasa, mathCredits, studios } from "./program";
+import { nasa, mathCredits, studios, outtakes } from "./program";
 import { lazy, Suspense } from "react";
 import { useRef, useState, useLayoutEffect } from "react";
 import { createPortal } from "react-dom";
@@ -12,6 +12,7 @@ import "./explore.css";
 const Formula = lazy(() => import("./Formula"));
 export function Explore({ genre, lobby = false }: { genre: Featured; lobby?: boolean }) {
   const tour = useTour();
+  const [take, retake] = useState(0);
   const [open, setOpen] = useState(false);
   const guide = guides[genre];
   const dialog = useRef<HTMLDialogElement>(null);
@@ -37,6 +38,7 @@ export function Explore({ genre, lobby = false }: { genre: Featured; lobby?: boo
     };
   }, [open, tour.practice]);
   function pick(selected: number) {
+    retake(0);
     set((v) => ({ ...v, selected }));
     if (genre === "animation" && selected === 0) tour.interact();
     else tour.chime(wild ? "animal" : "tap", selected);
@@ -44,7 +46,11 @@ export function Explore({ genre, lobby = false }: { genre: Featured; lobby?: boo
   const advance = () => {
     const next = (idx + 1) % guide.items.length;
     pick(next);
-    strip.current?.children[next]?.scrollIntoView({ block: "nearest", inline: "center" });
+    strip.current?.children[next]?.scrollIntoView({
+      block: "nearest",
+      inline: "center",
+      behavior: tour.posterOnly ? "instant" : "smooth",
+    });
   };
   return (
     <>
@@ -86,7 +92,11 @@ export function Explore({ genre, lobby = false }: { genre: Featured; lobby?: boo
               }}
               onLostPointerCapture={() => (drag.current = null)}
             >
-              <Actors genre={genre} view={view} onPick={pick} />
+              <Actors
+                genre={genre}
+                view={genre === "hollywood" ? { ...view, selected: idx } : view}
+                onPick={pick}
+              />
               {math && (
                 <div className="floating-equation">
                   <Suspense fallback={name}>
@@ -94,9 +104,9 @@ export function Explore({ genre, lobby = false }: { genre: Featured; lobby?: boo
                   </Suspense>
                 </div>
               )}
-              {(film || news) && (
+              {(genre === "bollywood" || news) && (
                 <button className="clap" onClick={advance}>
-                  <Clapperboard /> {news ? "Flip page" : genre === "hollywood" ? "Next pair" : "Next quote"}
+                  <Clapperboard /> {news ? "Flip page" : "Next quote"}
                 </button>
               )}
             </div>
@@ -236,6 +246,23 @@ export function Explore({ genre, lobby = false }: { genre: Featured; lobby?: boo
                   <a className="earth-credit" href={nasa} target="_blank" rel="noreferrer">
                     Earth imagery / NASA Earth Observatory / Blue Marble
                   </a>
+                )}
+              </div>
+              <div className="outtake" key={idx + "-" + take}>
+                <div aria-live="polite">
+                  <small>Projectionist</small>
+                  {outtakes[genre][(idx + take) % outtakes[genre].length]}
+                </div>
+                <button
+                  onClick={() => {
+                    retake((n) => n + 1);
+                    tour.chime();
+                  }}
+                >
+                  Another take
+                </button>
+                {(genre === "sitcoms" || genre === "hollywood") && (
+                  <button onClick={advance}>{genre === "sitcoms" ? "Next quote" : "Next pair"}</button>
                 )}
               </div>
               {art && (

@@ -1,3 +1,4 @@
+import { encore } from "./encore.js";
 import type { QuizGenre } from "@sassbox/shared";
 import { bankSchema, type Bank } from "./gemini.js";
 
@@ -28,14 +29,14 @@ const scripts: Record<QuizGenre, [string, string, string, string, string][]> = {
     ["Which country became NATO’s 32nd member in March 2024?", "Sweden", "Finland", "Montenegro", "North Macedonia"],
     ["Which body became a permanent G20 member at the 2023 New Delhi summit?", "African Union", "ASEAN", "Arab League", "Mercosur"],
     ["Which Indian mission entered a halo orbit around the Sun–Earth first Lagrange point in January 2024?", "Aditya-L1", "Chandrayaan-3", "AstroSat", "XPoSat"],
-    ["Which city hosted the 2024 COP29 climate conference?", "Baku", "Dubai", "Belém", "Sharm el-Sheikh"],
+    ["Which city hosted the UN climate summit that set a new climate finance goal of at least $300 billion annually by 2035?", "Baku", "Dubai", "Belém", "Sharm el-Sheikh"],
     ["Which Indian submarine class includes the nuclear-powered ballistic missile boat commissioned as Arighaat in 2024?", "Arihant", "Kalvari", "Shishumar", "Sindhughosh"],
   ],
   sitcoms: [
     ["Which fictional Indiana town rivals Pawnee before their merger in Parks and Recreation?", "Eagleton", "Shelbyville", "Glenview", "Fairfield"],
     ["In Frasier, what are the call letters of the Seattle station that airs the psychiatrist’s show?", "KACL", "WKRP", "KBBL", "WNYX"],
-    ["Which alias does George use when pretending to be an architect in Seinfeld?", "Art Vandelay", "Vandelay Industries", "Kruger Industrial Smoothing", "Play Now"],
-    ["In Community, which course brings the original study group together?", "Spanish", "Anthropology", "Biology", "History"],
+    ["Which fictional film in Seinfeld is described as an erotic journey from Milan to Minsk?", "Rochelle, Rochelle", "Prognosis Negative", "Sack Lunch", "Chunnel"],
+    ["Which Community instructor teaches Spanish before returning as a student and later becoming a security guard?", "Ben Chang", "Ian Duncan", "Buzz Hickey", "Marshall Kane"],
     ["Which fictional board game does Ben Wyatt invent between jobs in Parks and Recreation?", "The Cones of Dunshire", "Dunshire & Co.", "Grant & Sons", "Sweetums"],
   ],
   slangs: [
@@ -43,7 +44,7 @@ const scripts: Record<QuizGenre, [string, string, string, string, string][]> = {
     ["Which meme names an overnight internet darling whose offensive past soon comes to light?", "Milkshake duck", "Context collapse", "Subtweet", "Doomscroll"],
     ["Which slang term for an obsessive fan originated as the title of a 2000 Eminem track?", "Stan", "Simp", "Bias", "Main"],
     ["What is the practice of quietly hinting at a new partner by showing only their hand on social media?", "Soft launch", "Love bombing", "Ghosting", "Orbiting"],
-    ["Which term describes a brand trying to appear environmentally responsible without substantive change?", "Greenwashing", "Astroturfing", "Crowdsourcing", "Brandjacking"],
+    ["Which term describes a company staying quiet about real sustainability gains to avoid scrutiny of its climate claims?", "Greenhushing", "Greenwashing", "Astroturfing", "Brandjacking"],
   ],
   geography: [
     ["A ship crosses from the Black Sea toward the Aegean. Which strait follows the Sea of Marmara?", "Dardanelles", "Bosporus", "Kerch", "Otranto"],
@@ -70,18 +71,18 @@ const scripts: Record<QuizGenre, [string, string, string, string, string][]> = {
     ["Which marine mammal uses signature whistles that function as individual identity signals?", "Bottlenose dolphin", "Harbor seal", "Sea otter", "Dugong"],
     ["Which group of mammals uses electroreception in a bill and lays eggs?", "Monotremes", "Marsupials", "Pangolins", "Xenarthrans"],
     ["Which pigment transports oxygen using copper in the blood of octopuses?", "Hemocyanin", "Hemoglobin", "Myoglobin", "Chlorocruorin"],
-    ["Which bird incubates a single egg on its feet through the Antarctic winter while its mate feeds at sea?", "Male emperor penguin", "Female king penguin", "Male Adélie penguin", "Female gentoo penguin"],
+    ["Which bird raises a chick through two summers on subantarctic islands and has an unusually long breeding cycle?", "King penguin", "Emperor penguin", "Adélie penguin", "Gentoo penguin"],
     ["Which sensory structure detects water displacement along the flanks of most fish?", "Lateral line", "Swim bladder", "Gill arch", "Operculum"],
   ],
 };
 
-export function fallback(genre: QuizGenre): Bank {
+export function fallback(genre: QuizGenre, alternate = false): Bank {
   return bankSchema.parse({
-    questions: scripts[genre].map(([prompt, ...options], i) => {
+    questions: (alternate ? encore : scripts)[genre].map(([prompt, ...options], i) => {
       const correctIndex = (i * 3 + 1) % 4;
       options.splice(correctIndex, 0, options.shift()!);
-      return { prompt, options, correctIndex, difficulty: i % 2 ? "moderate" : "hard",
-        ...(genre === "animation" ? { movieId: [862, 12, 129, 2062, 10681][i] } : {}) };
+      return { prompt, options, correctIndex, difficulty: "hard",
+        ...(!alternate && genre === "animation" ? { movieId: [862, 12, 129, 2062, 10681][i] } : {}) };
     }),
     banter: ["That plot twist deserves popcorn.", "Your comeback just got a sequel!", "Cue the dramatic zoom."],
   });

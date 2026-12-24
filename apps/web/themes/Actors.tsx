@@ -229,6 +229,12 @@ export function Actors({
     if (wallpaper || posterOnly || (genre !== "hollywood" && genre !== "animation")) return;
     function update(event: PointerEvent) {
       if (event.target instanceof Element && event.target.closest("button,form")) return;
+      if (genre==="hollywood" && canvas.current) {
+        const rect=canvas.current.getBoundingClientRect();
+        const fraction=(value:number)=>Math.min(1,Math.max(-1,value*2-1));
+        pointer.current={x:fraction((event.clientX-rect.left)/rect.width),y:fraction((event.clientY-rect.top)/rect.height)};
+        return;
+      }
       pointer.current = { x: (2 * event.clientX) / innerWidth - 1, y: (2 * event.clientY) / innerHeight - 1 };
     }
     window.addEventListener("pointermove", update);

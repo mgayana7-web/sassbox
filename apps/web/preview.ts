@@ -54,7 +54,7 @@ export function fixture(page: string): Fixture {
             question: {
               prompt: "In Spirited Away, what does Chihiro receive from the river spirit after removing the debris?",
               options: ["A hair tie", "A bitter dumpling", "A train ticket", "A gold nugget"],
-              difficulty: "moderate",
+              difficulty: "hard",
             },
           }
         : undefined,

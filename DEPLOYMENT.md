@@ -70,3 +70,12 @@ unless `TEST_MONGODB_URI` points to an isolated test server. Never use a product
    final origins. Confirm that `?preview=duel` cannot bypass sign-in in production.
 
 Never put secrets in `VITE_*`, the web output, workflow files or committed environment files.
+
+## Before opening registration
+
+- Rotate any credentials previously exposed through source control, including the Atlas database user. Update the API host and revoke the old credentials. Keep backups and test a restore.
+- Production requires a verified sender in Resend. Set `EMAIL_FROM` and `RESEND_API_KEY` only on the API. Set `EMAIL_VERIFICATION=true` to exercise this flow in development. In production, verification is mandatory regardless of the flag. Existing users keep their current login. New registrations receive HTTP 202 before account creation. Codes expire after ten minutes, permit five attempts, and can be resent after a minute.
+- Use the repository root for Vercel. The supplied vercel.json handles direct links. Configure VITE_API_URL with the API HTTPS origin. Narrow CSP connect-src to the deployed API HTTPS and WebSocket origins after assigning domains. Require HTTPS at the proxy. Validate refresh, logout and WebSocket reconnect from those origins.
+- The API uses a shared MongoDB generation counter, defaulting to 12 Gemini requests per UTC day. Set `GEMINI_DAILY_REQUESTS` below your project allowance, or 0 to disable new requests. Check actual usage and billing controls in Google AI Studio. A request is charged against the local counter before sending, even if it fails. The application cap is independent of provider token accounting and other applications using the project.
+- Below 50% of the cap, a new duel locks both players for one hour. At 50% the lock becomes three hours, and at 80% it becomes six. A Gemini 429 pauses generation for an hour and selects six hours for new starts. Existing deadlines stay fixed. Offline decks remain playable. The practice sample is separate.
+- Check the launch review in apps/web/themes/RIGHTS.md, set delivery and database monitoring, then run hosted CI and an end-to-end test using two staging accounts before switching DNS.

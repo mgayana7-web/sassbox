@@ -42,7 +42,7 @@ export function duels(
   io: Server<ClientToServerEvents, ServerToClientEvents>,
   database: () => Db,
   social: () => ReturnType<typeof socialStore>,
-  deck: (genre: QuizGenre) => Promise<Bank>,
+  deck: (genre: QuizGenre, players: string[]) => Promise<Bank>,
   presence: (id: string) => Promise<void>,
   timing = defaults,
 ) {
@@ -161,7 +161,7 @@ export function duels(
     if (queued) queued.starting = true;
     const valid = () => slots.get(host) === r && slots.get(peer) === (queued ?? r) && online(host) && online(peer);
     try {
-      const bank = await deck(r.genre);
+      const bank = await deck(r.genre, [host, peer]);
       const model = await store();
       if (!valid()) throw new SocialError(409);
       await model.reserve(r.id, [host, peer]);
@@ -189,7 +189,7 @@ export function duels(
     r.players = [r.players[0], peer];
     slots.set(peer, r);
     // Shuffle a private copy so preview positions and previous games give no index.
-    r.bank = { ...bank, questions: bank.questions.map(q => {
+    r.bank = { ...bank, questions: shuffled(bank.questions).map(q => {
       const options = shuffled(q.options);
       return { ...q, options, correctIndex: options.indexOf(q.options[q.correctIndex]) };
     }) };

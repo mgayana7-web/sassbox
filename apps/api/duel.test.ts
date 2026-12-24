@@ -11,6 +11,7 @@ import type {
 import { createApp } from "./app.js";
 import { duelStore } from "./duel-store.js";
 import { pointsFor } from "./duel.js";
+import { fallback } from "./offline.js";
 import { offline } from "./trivia-store.js";
 
 test("only correct answers earn points, scaled by remaining server time", () => {
@@ -137,7 +138,7 @@ test("authoritative duels", { skip: uri ? false : "set TEST_MONGODB_URI", timeou
       await waitFor(() => latest().round === round);
       const question = latest().question!;
       assert.deepEqual(Object.keys(question).sort(), ["difficulty", "options", "prompt"]);
-      const q = offline.questions.find(item => item.prompt === question.prompt)!;
+      const q = [...offline.questions, ...fallback("animation", true).questions].find(item => item.prompt === question.prompt)!;
       const option = question.options.indexOf(q.options[q.correctIndex]);
       const answer = { duelId, round, option };
       if (round === 1) {
@@ -265,7 +266,7 @@ test("authoritative duels", { skip: uri ? false : "set TEST_MONGODB_URI", timeou
     for (const user of [a,b]) assert.equal((await quota(user.token)).remaining, 1);
   });
 
-  await t.test("concurrent strangers match once by genre, persist Elo and enforce six hours across tabs", async () => {
+  await t.test("concurrent strangers match once by genre, persist Elo and enforce one hour under low load across tabs", async () => {
     const other = success(await bob.emitWithAck("duel:queue", { ...queue, genre: "maths" }));
     const start = states.length;
     const joins = await Promise.all([alice.emitWithAck("duel:queue", queue), carol.emitWithAck("duel:queue", queue)]);
@@ -294,7 +295,7 @@ test("authoritative duels", { skip: uri ? false : "set TEST_MONGODB_URI", timeou
       assert.equal(ack.code, "QUIZ_COOLDOWN");
       assert.equal(ack.nextAvailableAt, status.nextAvailableAt);
       assert.equal(ack.retryAfterMs, Date.parse(status.nextAvailableAt) - Date.parse(ack.serverNow!));
-      assert.ok(ack.retryAfterMs! <= 21600000 && ack.retryAfterMs! > 21590000);
+      assert.ok(ack.retryAfterMs! <= 3600000 && ack.retryAfterMs! > 3590000);
     }
   });
 

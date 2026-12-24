@@ -23,7 +23,7 @@ export const program = {
   hollywood: {
     title: "Studio spotlight",
     invite: "Explore studios",
-    help: "Move the spotlights or tap a studio pair to highlight its names.",
+    help: "Drag the beam or tap the spinning reels. Choose a frame to hold the projection.",
     items: [
       ["Disney & Marvel", "May the Force be with you", "Star Wars"],
       ["Fox & Paramount", "I’ll be back", "The Terminator"],
@@ -119,3 +119,60 @@ export const mathCredits = [
 ];
 export const nasa =
   "https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography-bathymetry/";
+
+// Original Projectionist commentary. These captions are never attributed to news sources.
+export const outtakes = {
+  sitcoms: [
+    "Someone unplugged the laugh track. The sofa is carrying the scene.",
+    "That coffee was poured in season two. Nobody has blinked since.",
+    "The board has tenure. The cast is still negotiating.",
+    "The fridge light just got its own spin-off.",
+    "The stapler has better comic timing than management.",
+  ],
+  general_current_affairs: [
+    "The Moon kept a straight face. Mission control did not.",
+    "The universe finally sent photos. Our group chat went very quiet.",
+    "Round trip, lunar views, absolutely no legroom.",
+  ],
+  hollywood: [
+    "The projector has opinions. Roll the next reel.",
+    "That close-up cost us the catering budget.",
+    "The stunt double wants a standing ovation.",
+    "No plot twists were harmed in this production.",
+  ],
+  animation: [
+    "Two hundred drawings later, the whale blinked.",
+    "The clouds requested a less demanding role.",
+    "Gravity called. We sent it to voicemail.",
+  ],
+  science: [
+    "Space is expanding. So is the production budget.",
+    "The comet is late. It blames traffic.",
+    "The rings have a strict guest list.",
+  ],
+  bollywood: [
+    "The rain got a standing ovation.",
+    "Even the backup dancers have backup dancers.",
+    "The interval has its own cliffhanger.",
+  ],
+  animals: [
+    "The giraffe read the script over my shoulder.",
+    "The lion negotiated a four-hour lunch.",
+    "The zebra asked for a wardrobe change.",
+  ],
+  geography: [
+    "The globe does all its own spins.",
+    "The map folded first under pressure.",
+    "That cloud is absolutely winging it.",
+  ],
+  maths: [
+    "The graph is going through a phase.",
+    "The chalk has submitted its resignation.",
+    "The decimal point needs some space.",
+  ],
+  slangs: [
+    "The dictionary left the group chat.",
+    "The subtitles are still catching up.",
+    "That beat just got promoted.",
+  ],
+} as const;

@@ -1,3 +1,4 @@
+import { generationBudget } from "./budget.js";
 import type { DuelResult, QuizQuota, Cooldown } from "@sassbox/shared";
 import { type Db, MongoServerError } from "mongodb";
 
@@ -54,8 +55,9 @@ export async function duelStore(db: Db) {
     { key: { until: 1 }, expireAfterSeconds: 0 },
   ]);
   const override = Number(process.env.QUIZ_COOLDOWN_MS);
-  const duration = process.env.NODE_ENV === "test" && Number.isSafeInteger(override) && override > 0
-    ? override : 21_600_000;
+  const budget = generationBudget(db);
+  const testDuration = process.env.NODE_ENV === "test" && Number.isSafeInteger(override) && override > 0
+    ? override : undefined;
 
   async function quota(id: string): Promise<QuizQuota> {
     const row = await plays.findOne({ players: id });
@@ -74,7 +76,8 @@ export async function duelStore(db: Db) {
   }
 
   async function reserve(_id: string, players: string[]) {
-    // TTL sweeping can lag behind the exact six-hour boundary.
+    // The deadline is fixed once, even if provider load changes during play.
+    const duration = testDuration ?? await budget.cooldown();
     await plays.deleteMany({ players: { $in: players }, until: { $lte: new Date() } });
     try {
       await plays.insertOne({ _id, players, until: new Date(Date.now() + duration) });

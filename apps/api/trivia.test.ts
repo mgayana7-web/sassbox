@@ -9,14 +9,16 @@ import { tmdb } from "./tmdb.js";
 import { offline, triviaStore } from "./trivia-store.js";
 
 import { QuizGenre } from "@sassbox/shared";
+import { generationBudget } from "./budget.js";
+import { duelStore } from "./duel-store.js";
 import { fallback } from "./offline.js";
 
-test("all genre banks have five moderate/hard questions with distinct choices", () => {
-  for (const genre of QuizGenre.options) {
-    const bank = fallback(genre);
+test("all genre banks have five hard questions with distinct choices", () => {
+  for (const genre of QuizGenre.options) for (const alternate of [false, true]) {
+    const bank = fallback(genre, alternate);
     assert.equal(bank.questions.length, 5);
     for (const q of bank.questions) {
-      assert.match(q.difficulty, /^(moderate|hard)$/);
+      assert.equal(q.difficulty, "hard");
       assert.equal(new Set(q.options).size, 4);
     }
   }
@@ -67,10 +69,12 @@ test("Gemini validates JSON, known movies, answer bounds, options and banter", a
     return gemini(generated);
   });
   assert.deepEqual(bank, generated);
+  await assert.rejects(generate(movies, config, async () => gemini(generated), 1000, "animation",
+    [generated.questions[0].prompt]), /Repeated trivia/);
   for (const invalid of [
     { correctIndex: 4 }, { options: ["A", "B", "C"] }, { options: ["Red", "Red", "Blue", "Green"] },
-    { answer: "secret" }, { difficulty: "easy" }, { difficulty: "medium" }, { difficulty: "impossible" }, { movieId: 999999 },
-    { prompt: "Was REYES used to draw the film?" }, { prompt: "The answer is B. Who is the cowboy?" },
+    { answer: "secret" }, { difficulty: "easy" }, { difficulty: "moderate" }, { difficulty: "medium" }, { difficulty: "impossible" }, { movieId: 999999 },
+    { prompt: "Which film features a cowboy?" }, { prompt: "Was REYES used to draw the film?" }, { prompt: "The answer is B. Who is the cowboy?" },
     { options: ["Rex", "Woody (correct)", "Buzz", "Slinky"] },
   ]) {
     const bad = structuredClone(generated);
@@ -93,9 +97,12 @@ test("trivia cache and authenticated previews", { skip: uri ? false : "set TEST_
   const env = { ...process.env };
   const network = globalThis.fetch;
   let calls = 0;
+  const replacement = structuredClone(generated);
+  replacement.questions.forEach((q,i) => q.prompt = fallback("animation",true).questions[i].prompt);
   const mock: typeof fetch = async url => {
     calls++;
-    return String(url).includes("themoviedb.org") ? films() : gemini(generated);
+    if (String(url).includes("themoviedb.org")) return films();
+    return gemini(calls === 2 ? generated : replacement);
   };
   Object.assign(process.env, config, { NODE_ENV: "test" });
   globalThis.fetch = mock;
@@ -159,11 +166,15 @@ test("trivia cache and authenticated previews", { skip: uri ? false : "set TEST_
   for (let i = 0; i < 100 && (await scienceStore.stats()).cached < 2; i++) await delay(10);
   assert.equal((await scienceStore.stats()).cached, 2);
   assert.deepEqual(await freshProcess.deck("science"), science);
-  assert.deepEqual(await freshProcess.deck("animation"), generated);
+  assert.deepEqual(await freshProcess.deck("animation"), replacement);
   const response = await fetch(url + "deck?genre=science", { headers });
   const previewBody = await response.json();
   assert.equal(previewBody.questions[0].prompt, science.questions[0].prompt);
   assert.doesNotMatch(JSON.stringify(previewBody), /correctIndex|movieId|banter/);
+
+  const first = await scienceStore.deal("science", ["a","b"]);
+  const next = await scienceStore.deal("science", ["a","b"]);
+  assert.ok(next.questions.every(q => !first.questions.some(prev => prev.prompt === q.prompt)));
 
   for (const failure of ["tmdb", "gemini", "invalid", "unconfigured"]) {
     const model = "test-" + failure;
@@ -183,4 +194,36 @@ test("trivia cache and authenticated previews", { skip: uri ? false : "set TEST_
     assert.equal(hits, expected);
     assert.deepEqual(await store.stats(), { cached: 0 });
   }
+});
+
+test("shared request cap and fixed 1/3/6-hour deadlines", {skip: !uri}, async t => {
+  const client = new MongoClient(uri!);
+  const db = client.db("budget_test_" + new ObjectId());
+  t.after(async () => { try { await db.dropDatabase(); } finally { await client.close(); } });
+  const budget = generationBudget(db);
+  const plays = await duelStore(db);
+  const limit = Number(process.env.GEMINI_DAILY_REQUESTS ?? 12);
+  const hour = 3600000;
+  async function charge(id:string, hours:number) {
+    const start = Date.now();
+    await plays.reserve(id, [id,id+"b"]);
+    const until = Date.parse((await plays.quota(id)).nextAvailableAt!);
+    assert.ok(until >= start + hours*hour && until <= Date.now()+hours*hour);
+    return until;
+  }
+  const deadline = await charge("low",1);
+  const half = Math.ceil(limit/2);
+  for(let i=0;i<half;i++) assert.ok(await budget.claim());
+  await charge("mid",3);
+  const claims = await Promise.all(Array.from({length:limit},()=>budget.claim()));
+  assert.equal(claims.filter(Boolean).length,limit-half);
+  await charge("high",6);
+  assert.equal(Date.parse((await plays.quota("low")).nextAvailableAt!),deadline);
+  await db.collection("generationBudget").updateMany({},{$set:{day:"2000-01-01"}});
+  assert.equal(await budget.cooldown(),hour);
+  assert.ok(await budget.claim());
+  await budget.pause();
+  await db.collection("generationBudget").updateMany({},{$set:{day:"2000-01-01"}});
+  assert.equal(await budget.claim(),false);
+  assert.equal(await budget.cooldown(),6*hour);
 });

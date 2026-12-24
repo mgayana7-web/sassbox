@@ -1,6 +1,7 @@
 import type { View, Target } from "./fieldGuide";
 import { globe } from "./globe";
-import { program, studios } from "./program";
+import {projection} from "./hollywood";
+import { program } from "./program";
 import type { QuizGenre } from "@sassbox/shared";
 
 type Pen = CanvasRenderingContext2D;
@@ -151,7 +152,7 @@ export function perform(
   hits: Target[],
   map?: Uint32Array,
 ) {
-  const scene = v.selected < 0 && g === "hollywood" ? Math.floor(t / 3) % 4 : Math.max(0, v.selected);
+  const scene = Math.max(0,v.selected);
   const pick = (id: number, x: number, y: number, r = 60) => hits.push({ id, x, y, r });
   const line = (color: string, w: number, ...coords: number[]) => {
     c.beginPath();
@@ -189,39 +190,7 @@ export function perform(
       );
     }
   } else if (g === "hollywood") {
-    // Original credit typography. Keep the text inside the frame, clear of the explorer controls.
-    for (const side of [-1, 1]) {
-      const target = cx + v.pan * 135 + pointer.x * 228 + side * 135 * sin(t * 0.65);
-      const beam = c.createLinearGradient(0, 0, 0, 470);
-      beam.addColorStop(0, "#fff5ad00");
-      beam.addColorStop(1, "#ffeab58a");
-      c.beginPath();
-      c.moveTo(cx + side * 365, 470);
-      c.lineTo(target - 110, 0);
-      c.lineTo(target + 110, 0);
-      c.fillStyle = beam;
-      c.fill();
-    }
-    c.textAlign = "center";
-    c.textBaseline = "middle";
-    for (let i = 0; i < 4; i++) {
-      const y = 82 + 82 * i;
-      const active = scene === i;
-      const gold = active ? "#ffe5a2" : "#ba985e";
-      line(gold, 1.2, 110, y - 41, 750, y - 41);
-      for (const side of [-1, 1]) {
-        const x = 430 + side * 183;
-        pick(i, x, y, 72);
-        c.font = "600 37px Georgia, serif";
-        c.shadowColor = active ? "#e8ac4a99" : "#030519";
-        c.shadowBlur = active ? 16 : 5;
-        c.fillStyle = active ? "#ffedae" : "#fffbf0";
-        c.fillText(studios[i * 2 + (side === 1 ? 1 : 0)], x, y, 318);
-        c.shadowBlur = 0;
-      }
-      place(c, 430, y, active ? 1.4 : 0.75, PI / 4, () => fill(c, "M-5-5H5V5H-5Z", gold));
-    }
-    line("#dabe7a", 1.2, 110, 369, 750, 369);
+    projection(c,t,v,pointer,hits);
   } else if (g === "general_current_affairs") {
     globe(c, t, v, hits, map, true);
     for (let i = 0; i < 3; i++) {

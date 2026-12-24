@@ -207,3 +207,131 @@
     height: 40px;
   }
 }
+
+/* Native touch inertia and keyboard focus, with visible controls for mouse users. */
+html .destinations,
+html .shelf,
+html .explore .film-strip {
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+:is(.destinations, .shelf, .film-strip)::-webkit-scrollbar {
+  display: none;
+}
+.carousel {
+  position: relative;
+  min-width: 0;
+}
+.carousel-controls {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: flex-end;
+  margin-bottom: 4px;
+}
+.carousel-controls button {
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--accent);
+  padding: 6px;
+}
+.carousel-controls button:disabled {
+  opacity: 0.35;
+}
+.carousel-controls button svg {
+  width: 17px;
+}
+.carousel-meter {
+  height: 3px;
+  width: 68px;
+  border-radius: 4px;
+  background: var(--border);
+  overflow: hidden;
+}
+.carousel-meter i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform-origin: left;
+}
+.atlas .carousel-controls {
+  margin-top: -25px;
+}
+.atlas .eyebrow {
+  padding-right: 166px;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+@media (max-width: 550px) {
+  .atlas .carousel-controls {
+    margin-top: 0;
+  }
+  .atlas .eyebrow {
+    padding-right: 0;
+  }
+}
+@media (min-width: 1041px) {
+  .carousel:has(.shelf) .carousel-controls {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .destinations,
+  .shelf,
+  .film-strip {
+    scroll-behavior: smooth;
+  }
+  .carousel-meter i {
+    transition: transform 0.18s ease-out;
+  }
+  .destinations button {
+    transition:
+      transform 0.28s,
+      border-color 0.3s;
+  }
+  .explore .outtake {
+    animation: take-two 0.4s ease-out;
+  }
+}
+@keyframes take-two {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.explore .outtake {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 10px 0;
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+  text-align: left;
+}
+.outtake div {
+  flex: 1;
+  font: italic 17px/1.38 var(--display);
+}
+.outtake small {
+  display: block;
+  font: 600 11px system-ui;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin-bottom: 4px;
+}
+.explore .outtake button {
+  white-space: normal;
+  max-width: 112px;
+}
+@media (max-width: 460px) {
+  .explore .outtake {
+    flex-wrap: wrap;
+  }
+  .outtake div {
+    min-width: 180px;
+  }
+}

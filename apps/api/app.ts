@@ -7,6 +7,12 @@ import { social } from "./social.js";
 
 export function createApp(uri?: string | Db, timing?: DuelTiming) {
   const app = express();
+  app.disable("x-powered-by");
+  app.use((_req, res, next) => {
+    res.set({ "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff",
+      "Referrer-Policy": "no-referrer", "X-Frame-Options": "DENY" });
+    next();
+  });
   let client: MongoClient | undefined;
   function database() {
     if (!uri) throw new Error("MongoDB is not configured");
@@ -15,7 +21,7 @@ export function createApp(uri?: string | Db, timing?: DuelTiming) {
     return client.db();
   }
   const trivia = triviaStore(database);
-  const { io, auth } = social(app, database, trivia.deck, timing);
+  const { io, auth } = social(app, database, trivia.deal, timing);
   app.use("/api/trivia", triviaRouter(trivia, auth));
 
   app.get("/health", async (_req, res) => {
