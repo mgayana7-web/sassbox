@@ -1,5 +1,9 @@
-import type { DuelResult } from "@sassbox/shared";
+import type { DuelResult, QuizQuota, Cooldown } from "@sassbox/shared";
 import { type Db, MongoServerError } from "mongodb";
+
+export class QuizCooldown extends Error {
+  constructor(readonly player: string, readonly detail: Cooldown) { super(); }
+}
 
 type Outcome = Omit<DuelResult, "ratings">;
 export interface Match extends DuelResult {
@@ -43,5 +47,47 @@ export async function duelStore(db: Db) {
       }
     }
   }
-  return { record };
+  // One multikey insert claims both users or neither, even on standalone MongoDB.
+  const plays = db.collection<{ _id: string; players: string[]; until: Date }>("quizPlays");
+  await plays.createIndexes([
+    { key: { players: 1 }, unique: true },
+    { key: { until: 1 }, expireAfterSeconds: 0 },
+  ]);
+  const override = Number(process.env.QUIZ_COOLDOWN_MS);
+  const duration = process.env.NODE_ENV === "test" && Number.isSafeInteger(override) && override > 0
+    ? override : 21_600_000;
+
+  async function quota(id: string): Promise<QuizQuota> {
+    const row = await plays.findOne({ players: id });
+    const now = new Date();
+    const until = row && row.until > now ? row.until : null;
+    return { available: !until, remaining: until ? 0 : 1,
+      nextAvailableAt: until?.toISOString() ?? null, serverNow: now.toISOString() };
+  }
+
+  async function check(id: string) {
+    const { nextAvailableAt, serverNow } = await quota(id);
+    if (nextAvailableAt) throw new QuizCooldown(id, {
+      code: "QUIZ_COOLDOWN", nextAvailableAt, serverNow,
+      retryAfterMs: Date.parse(nextAvailableAt) - Date.parse(serverNow),
+    });
+  }
+
+  async function reserve(_id: string, players: string[]) {
+    // TTL sweeping can lag behind the exact six-hour boundary.
+    await plays.deleteMany({ players: { $in: players }, until: { $lte: new Date() } });
+    try {
+      await plays.insertOne({ _id, players, until: new Date(Date.now() + duration) });
+    } catch (error) {
+      if (error instanceof MongoServerError && error.code === 11000) {
+        for (const id of players) await check(id);
+      } else {
+        await refund(_id);
+      }
+      throw error;
+    }
+  }
+
+  function refund(_id: string) { return plays.deleteOne({ _id }); }
+  return { record, quota, check, reserve, refund };
 }

@@ -1,0 +1,499 @@
+:root[data-theme] {
+  --void: var(--bg);
+  --gold: var(--accent);
+  --brass: var(--accent);
+  --velvet: var(--surface);
+  --line: color-mix(in srgb, var(--text) 16%, transparent);
+  --edge: var(--border);
+  --foil: linear-gradient(160deg, var(--accent-hover), var(--accent));
+  --glass: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--surface) 94%, transparent),
+    color-mix(in srgb, var(--bg) 92%, transparent)
+  );
+  color: var(--text);
+  background: var(--bg);
+}
+#root {
+  isolation: isolate;
+}
+.landscape,
+.depth,
+.film,
+.film video,
+.landscape::after,
+.embers {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.landscape {
+  position: fixed;
+  z-index: -1;
+  overflow: hidden;
+  background: var(--bg);
+}
+.depth {
+  inset: -12px;
+  transform: translate3d(calc(var(--x, 0) * -9px), calc(var(--y, 0) * -7px), 0);
+  transition: transform 0.95s ease-out;
+}
+.film {
+  background: center / cover;
+  animation: breathe 10s ease-in-out infinite;
+}
+.film video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+@keyframes breathe {
+  50% {
+    transform: scale(1.035);
+  }
+}
+.embers {
+  inset: -45px;
+  background: radial-gradient(circle, var(--accent) 1px, transparent 2px) 0 0 / 199px 173px;
+  transform: translate3d(calc(var(--x, 0) * 32px), calc(var(--y, 0) * 25px), 0);
+  transition: transform 0.55s;
+  opacity: 0.55;
+  mask-image: linear-gradient(transparent, black);
+}
+.embers[data-kind="atoms"] {
+  background-size: 131px 111px;
+}
+.landscape[data-paused="true"] .film {
+  animation-play-state: paused;
+}
+.landscape::after {
+  content: "";
+  background:
+    linear-gradient(
+      90deg,
+      #04030dca,
+      #090613a8 31%,
+      #09061385 37%,
+      transparent 46%,
+      transparent 59%,
+      #06041287 78%,
+      #060412a6
+    ),
+    linear-gradient(#04041161, transparent 21%, transparent 58%, var(--bg) 102%);
+}
+.media-tools {
+  position: absolute;
+  right: 6vw;
+  top: 28px;
+  display: flex;
+  gap: 8px;
+  z-index: 4;
+}
+.media-tools button,
+.try {
+  background: #0909149c;
+  border: 1px solid var(--line);
+  border-radius: 32px;
+  height: 44px;
+  min-width: 44px;
+}
+.media-tools [aria-pressed="true"],
+.landing a,
+.try svg {
+  color: var(--accent);
+}
+.landing {
+  width: min(88%, 1600px);
+  min-height: 100svh;
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  padding: 28px 0 44px;
+}
+.mast {
+  display: flex;
+  align-items: center;
+  gap: 26px;
+  min-height: 44px;
+}
+.mast .replay {
+  font-size: 13px;
+  color: var(--muted);
+}
+.opening-grid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(364px, 31vw, 458px);
+  gap: 5%;
+  align-items: center;
+  padding: clamp(32px, 5vh, 86px) 0;
+}
+.invitation {
+  text-shadow:
+    0 2px 5px #03020c,
+    0 3px 16px #03020cd6;
+}
+.invitation h1 {
+  font-size: clamp(48px, 5.15vw, 94px);
+  margin: 20px 0 22px;
+}
+.invitation p {
+  color: var(--text);
+  font-size: clamp(16px, 1.23vw, 21px);
+}
+.try {
+  margin-top: 26px;
+  padding: 0 21px;
+  gap: 12px;
+}
+.try svg {
+  width: 15px;
+  fill: currentColor;
+}
+.account,
+.sample {
+  border: 1px solid var(--border);
+  background: var(--glass);
+  color: var(--text);
+  border-radius: 26px;
+  padding: clamp(26px, 2.4vw, 40px);
+  box-shadow:
+    inset 0 1px #fff2,
+    0 22px 80px #02020b55;
+  backdrop-filter: blur(20px);
+}
+.account h2 {
+  font-size: clamp(27px, 2.18vw, 36px);
+}
+.account p {
+  margin: 8px 0 16px;
+  font-size: 14px;
+}
+.account a {
+  font-weight: 700;
+  text-underline-offset: 3px;
+}
+.datum {
+  margin-top: 16px;
+}
+.datum label {
+  display: block;
+  font-weight: 600;
+  font-size: 14px;
+  margin-bottom: 7px;
+}
+.line-input {
+  display: flex;
+  align-items: center;
+  background: #04061069;
+  border: 1px solid #ffffff42;
+  border-radius: 12px;
+  padding-left: 14px;
+  color: var(--muted);
+}
+.line-input input {
+  background: none;
+  border: none;
+  outline: none;
+  color: var(--text);
+  padding: 13px 11px;
+}
+.line-input input::placeholder {
+  color: #c0bdcd;
+}
+.line-input button {
+  padding: 13px;
+}
+.datum small {
+  margin-top: 7px;
+}
+.datum small:empty {
+  display: none;
+}
+[data-theme] .primary {
+  color: var(--on-accent);
+  border-color: var(--border);
+  box-shadow:
+    inset 0 1px #fff6,
+    0 6px 28px color-mix(in srgb, var(--accent) 15%, transparent);
+}
+[data-theme] .primary:not(:disabled):hover {
+  background: var(--accent-hover);
+  color: var(--on-accent);
+}
+.account .primary {
+  margin-top: 22px;
+  width: 100%;
+  font-size: 16px;
+}
+[data-theme] :is(a, button, input):focus-visible,
+.line-input:focus-within {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+[data-theme] .line-input input:focus-visible {
+  outline: none;
+}
+.atlas {
+  width: min(100%, 1020px);
+}
+.destinations {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+  margin-top: 15px;
+}
+.destinations button {
+  position: relative;
+  text-align: left;
+  justify-content: flex-start;
+  border: 1px solid var(--line);
+  min-height: 90px;
+  padding: 15px 22px;
+  border-radius: 16px;
+  background:
+    linear-gradient(90deg, #090814f5 2%, #090814b0 47%, #09081422),
+    var(--thumb) center 44% / cover;
+}
+.landscape[data-world="geography"] .depth {
+  left: -48px;
+  right: -48px;
+}
+
+@media (max-width: 760px) {
+  .landscape[data-world="geography"] .actors {
+    width: 132vw;
+  }
+}
+:root[data-theme="geography"] .invitation {
+  touch-action: pan-y;
+}
+.destinations b {
+  font: 540 21px var(--display);
+  letter-spacing: -0.03em;
+}
+.destinations small {
+  color: var(--text);
+}
+.destinations button:is(:hover, [aria-pressed="true"]) {
+  border-color: var(--accent);
+  transform: translateY(-2px);
+}
+.destinations svg {
+  position: absolute;
+  right: 10px;
+  top: 10px;
+  background: var(--accent);
+  color: var(--on-accent);
+  border-radius: 50%;
+  padding: 3px;
+  stroke-width: 3;
+}
+.sample {
+  width: min(92vw, 520px);
+  text-align: center;
+  background: var(--surface);
+}
+.sample::backdrop {
+  background: #030411bc;
+}
+.sample .clock {
+  margin: 8px auto 22px;
+}
+.answers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 22px 0;
+}
+.answers button {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  min-height: 48px;
+  opacity: 1;
+}
+.sample [role="status"] {
+  font-size: 15px;
+  color: var(--muted);
+}
+.sample p {
+  margin-top: 10px;
+}
+.house {
+  background: color-mix(in srgb, var(--bg) 75%, transparent);
+  animation: portal 0.6s ease-out;
+}
+@keyframes portal {
+  from {
+    clip-path: circle(0% at 50% 40%);
+  }
+  to {
+    clip-path: circle(120% at 50% 40%);
+  }
+}
+.house .hero {
+  background:
+    linear-gradient(90deg, var(--bg), transparent),
+    var(--scene-image, none) center / cover;
+}
+#root:has(.house) .media-tools {
+  position: relative;
+  top: auto;
+  right: auto;
+  justify-content: center;
+  background: var(--bg);
+  padding: 6px;
+}
+.house .hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+  align-items: center;
+  column-gap: clamp(16px, 2vw, 32px);
+}
+.hero .actors {
+  position: static;
+  grid-column: 2;
+  grid-row: 1 / 7;
+  width: 100%;
+  transform: none;
+}
+.hero > :not(.actors) {
+  grid-column: 1;
+  min-width: 0;
+}
+.hero h1 {
+  font-size: clamp(36px, 4.1vw, 58px);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.hero .try {
+  justify-self: start;
+}
+.hero .queue-actions {
+  align-items: center;
+  gap: 10px;
+}
+.hero .queue-actions .link {
+  flex-basis: 100%;
+  justify-content: flex-start;
+  text-align: left;
+  min-height: 36px;
+}
+@media (max-width: 760px) {
+  .house .hero {
+    grid-template-columns: minmax(0, 1fr);
+    padding-top: 18px;
+    background:
+      linear-gradient(transparent, var(--bg) 45%),
+      var(--scene-image, none) center top / cover;
+  }
+  .hero .actors {
+    grid-column: 1;
+    grid-row: 1;
+    max-width: 390px;
+    justify-self: center;
+    margin-bottom: 16px;
+  }
+  .hero h1 {
+    font-size: clamp(29px, 8vw, 44px);
+  }
+  .hero .queue-actions .link {
+    justify-content: center;
+    text-align: center;
+  }
+}
+.studio-description {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+[data-theme="hollywood"] :is(.hero, .invitation) .actors {
+  background: radial-gradient(ellipse, #020817de 30%, transparent 75%);
+}
+.history-link {
+  padding: 0;
+}
+.loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  background: var(--bg);
+}
+@media (max-width: 940px) {
+  .landing {
+    width: 92%;
+  }
+  .media-tools {
+    right: 4%;
+  }
+  .invitation h1 {
+    font-size: 5.9vw;
+  }
+  .opening-grid {
+    gap: 3%;
+  }
+}
+@media (max-width: 760px) {
+  .landing {
+    width: min(90%, 480px);
+    padding: 18px 0 58px;
+  }
+  .mast {
+    gap: 8px;
+  }
+  .mast .brand {
+    font-size: 25px;
+    gap: 6px;
+  }
+  .mast .crest {
+    width: 32px;
+  }
+  .mast .replay span {
+    display: none;
+  }
+  .media-tools {
+    top: 18px;
+  }
+  .opening-grid {
+    grid-template-columns: 1fr;
+    gap: 28px;
+    padding: 0 0 32px;
+  }
+  .invitation {
+    margin-top: clamp(145px, 30vh, 265px);
+  }
+  .invitation h1 {
+    font-size: clamp(42px, 11vw, 58px);
+    margin: 12px 0;
+  }
+  .invitation p {
+    font-size: 15px;
+  }
+  .try {
+    margin-top: 16px;
+  }
+  .depth {
+    bottom: auto;
+    height: 65vh;
+    min-height: 420px;
+  }
+  .landscape::after {
+    background: linear-gradient(#02021073, transparent 16vh, #0304148c 34vh, var(--bg) 58vh);
+  }
+  .destinations {
+    grid-template-columns: 1fr;
+  }
+  .account {
+    padding: 24px 19px;
+  }
+  .account h2 {
+    font-size: 26px;
+  }
+  .destinations button {
+    min-height: 82px;
+  }
+}

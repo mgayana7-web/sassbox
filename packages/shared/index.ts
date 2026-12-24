@@ -46,16 +46,28 @@ export type ServerToClientEvents = {
   "presence:update": (state: z.infer<typeof presenceSchema>) => void;
 };
 
+export const QuizGenre = z.enum([
+  "animation", "bollywood", "hollywood", "general_current_affairs", "sitcoms",
+  "slangs", "geography", "maths", "science", "animals",
+]);
+export type QuizGenre = z.infer<typeof QuizGenre>;
+export type QuizQuota = {
+  available: boolean; remaining: number; nextAvailableAt: string | null; serverNow: string;
+};
+export type Cooldown = {
+  code: "QUIZ_COOLDOWN"; nextAvailableAt: string; retryAfterMs: number; serverNow: string;
+};
+
 export const triviaPreviewSchema = z.strictObject({
   prompt: z.string().trim().min(8).max(220),
   options: z.array(z.string().trim().min(1).max(80)).length(4),
-  difficulty: z.enum(["easy", "medium", "hard"]),
+  difficulty: z.enum(["moderate", "hard"]),
 });
 
 export const duelRef = z.strictObject({ duelId: userIdSchema });
 export const duelInputs = {
-  "duel:create": z.strictObject({}),
-  "duel:queue": z.strictObject({}),
+  "duel:create": z.strictObject({ genre: QuizGenre.optional() }),
+  "duel:queue": z.strictObject({ genre: QuizGenre.optional(), mode: z.enum(["friends", "public"]).optional() }),
   "duel:invite": duelRef.extend({ userId: userIdSchema }),
   "duel:accept": duelRef,
   "duel:answer": duelRef.extend({
@@ -64,13 +76,16 @@ export const duelInputs = {
   "duel:forfeit": duelRef,
   "duel:rematch": duelRef,
 };
-export type DuelAck = { ok: true; duelId: string } | { ok: false; status: number };
+export type DuelAck = { ok: true; duelId: string } | ({ ok: false; status: number } & Partial<Cooldown>);
 type DuelCommands = {
   [K in keyof typeof duelInputs]: (input: z.infer<typeof duelInputs[K]>, ack: (result: DuelAck) => void) => void;
 };
 export type DuelState = {
   duelId: string;
+  genre: QuizGenre;
+  mode: "friends" | "public";
   players: string[];
+  anyGenre?: boolean;
   phase: "lobby" | "queued" | "invited" | "playing" | "paused" | "cancelled";
   scores: number[];
   deadline: number;
@@ -81,6 +96,8 @@ export type DuelState = {
 };
 export type DuelResult = {
   duelId: string;
+  genre: QuizGenre;
+  mode: "friends" | "public";
   players: string[];
   scores: number[];
   winner: string | null;

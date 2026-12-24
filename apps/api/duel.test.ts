@@ -9,6 +9,7 @@ import type {
   ClientToServerEvents, ServerToClientEvents, DuelAck, DuelState, DuelResult,
 } from "@sassbox/shared";
 import { createApp } from "./app.js";
+import { duelStore } from "./duel-store.js";
 import { pointsFor } from "./duel.js";
 import { offline } from "./trivia-store.js";
 
@@ -100,6 +101,10 @@ test("authoritative duels", { skip: uri ? false : "set TEST_MONGODB_URI", timeou
     }
     assert.fail("Expected duel event did not arrive");
   }
+  const expire = () => db.collection("quizPlays").updateMany({}, { $set: { until: new Date(0) } });
+  const quota = async (token: string) => (await fetch(url + "/api/duel/quota", {
+    headers: { authorization: "Bearer " + token },
+  })).json();
   const latest = () => states[states.length - 1];
   const forbidden = { ok: false, status: 403 };
   const conflict = { ok: false, status: 409 };
@@ -170,6 +175,9 @@ test("authoritative duels", { skip: uri ? false : "set TEST_MONGODB_URI", timeou
 
   await t.test("bilateral rematch, round timeout, reconnect and grace expiry", async () => {
     const old = { duelId };
+    const denied = await alice.emitWithAck("duel:rematch", old);
+    assert.ok(!denied.ok && denied.status === 429 && denied.code === "QUIZ_COOLDOWN");
+    await expire();
     for (let i = 0; i < 2; i++) assert.equal(success(await alice.emitWithAck("duel:rematch", old)), duelId);
     duelId = success(await bob.emitWithAck("duel:rematch", old));
     assert.notEqual(duelId, old.duelId);
@@ -192,6 +200,7 @@ test("authoritative duels", { skip: uri ? false : "set TEST_MONGODB_URI", timeou
   });
 
   await t.test("friends queue, repeated forfeit and no spectator deliveries", async () => {
+    await expire();
     bob = await connect(b.token);
     duelId = success(await alice.emitWithAck("duel:queue", {}));
     assert.equal(success(await bob.emitWithAck("duel:queue", {})), duelId);
@@ -206,6 +215,7 @@ test("authoritative duels", { skip: uri ? false : "set TEST_MONGODB_URI", timeou
   });
 
   await t.test("simultaneous matchmaking creates one game and blocking ends it", async () => {
+    await expire();
     const before = duelId;
     const queued = await Promise.all([
       alice.emitWithAck("duel:queue", {}), bob.emitWithAck("duel:queue", {}),
@@ -221,5 +231,83 @@ test("authoritative duels", { skip: uri ? false : "set TEST_MONGODB_URI", timeou
     assert.equal(results[3].winner, b.id);
     assert.deepEqual(await bob.emitWithAck("duel:rematch", { duelId }), forbidden);
     assert.equal(await matches.countDocuments(), 4);
+  });
+
+  await t.test("atomic overlapping reservations charge neither losing user nor refunded game", async () => {
+    await expire();
+    const store = await duelStore(db);
+    const attempts = await Promise.allSettled([
+      store.reserve("one", [a.id, b.id]), store.reserve("two", [a.id, c.id]),
+    ]);
+    assert.equal(attempts.filter(row => row.status === "fulfilled").length, 1);
+    const first = attempts[0].status === "fulfilled";
+    const unused = first ? c : b;
+    assert.equal((await store.quota(unused.id)).available, true);
+    await store.refund(first ? "two" : "one");
+    assert.equal((await store.quota(a.id)).available, false);
+    await store.refund(first ? "one" : "two");
+    for (const user of [a, b, c]) assert.equal((await store.quota(user.id)).available, true);
+  });
+
+  const queue = { mode: "public", genre: "science" } as const;
+  await t.test("blocked public queues stay separate, cancellation preserves both tokens", async () => {
+    await expire();
+    assert.equal((await fetch(url + "/api/duel/quota")).status, 401);
+    const invalid = { ...queue, genre: "unknown" } as unknown as typeof queue;
+    assert.deepEqual(await alice.emitWithAck("duel:queue", invalid), { ok: false, status: 400 });
+    const first = success(await alice.emitWithAck("duel:queue", queue));
+    assert.deepEqual(await alice.emitWithAck("duel:queue", queue), conflict);
+    const second = success(await bob.emitWithAck("duel:queue", queue));
+    assert.notEqual(first, second);
+    assert.equal(latest().phase, "queued");
+    success(await alice.emitWithAck("duel:forfeit", { duelId: first }));
+    success(await bob.emitWithAck("duel:forfeit", { duelId: second }));
+    for (const user of [a,b]) assert.equal((await quota(user.token)).remaining, 1);
+  });
+
+  await t.test("concurrent strangers match once by genre, persist Elo and enforce six hours across tabs", async () => {
+    const other = success(await bob.emitWithAck("duel:queue", { ...queue, genre: "maths" }));
+    const start = states.length;
+    const joins = await Promise.all([alice.emitWithAck("duel:queue", queue), carol.emitWithAck("duel:queue", queue)]);
+    joins.forEach(success);
+    await waitFor(() => latest().phase === "playing");
+    const active = latest();
+    assert.equal(active.genre, "science");
+    assert.equal(active.mode, "public");
+    assert.ok(active.players.includes(c.id));
+    assert.equal(states.slice(start).filter(s => s.phase === "playing").length, 1);
+    assert.equal(await db.collection("quizPlays").countDocuments(), 1);
+    assert.equal((await quota(b.token)).available, true);
+    success(await bob.emitWithAck("duel:forfeit", { duelId: other }));
+    success(await alice.emitWithAck("duel:forfeit", { duelId: active.duelId }));
+    await waitFor(() => results.length === 5);
+    assert.equal(results[4].genre, "science");
+    assert.equal(await matches.countDocuments(), 5);
+    const tab = await connect(a.token);
+    for (const [user, socket] of [[a, tab], [c, carol]] as const) {
+      const status = await quota(user.token);
+      assert.equal(status.available, false);
+      assert.equal(status.remaining, 0);
+      const ack = await socket.emitWithAck("duel:queue", queue);
+      assert.ok(!ack.ok);
+      assert.equal(ack.status, 429);
+      assert.equal(ack.code, "QUIZ_COOLDOWN");
+      assert.equal(ack.nextAvailableAt, status.nextAvailableAt);
+      assert.equal(ack.retryAfterMs, Date.parse(status.nextAvailableAt) - Date.parse(ack.serverNow!));
+      assert.ok(ack.retryAfterMs! <= 21600000 && ack.retryAfterMs! > 21590000);
+    }
+  });
+
+  await t.test("public wildcard adopts the selected genre and ignores friend queues", async () => {
+    await expire();
+    const friend = success(await carol.emitWithAck("duel:queue", { genre: "animals" }));
+    const any = success(await alice.emitWithAck("duel:queue", { mode: "public" }));
+    assert.equal(latest().anyGenre, true);
+    success(await carol.emitWithAck("duel:forfeit", { duelId: friend }));
+    assert.equal(success(await carol.emitWithAck("duel:queue", { mode: "public", genre: "animals" })), any);
+    await waitFor(() => latest().phase === "playing");
+    assert.equal(latest().genre, "animals");
+    success(await alice.emitWithAck("duel:forfeit", { duelId: any }));
+    await waitFor(() => results.length === 6);
   });
 });

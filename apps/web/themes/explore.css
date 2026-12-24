@@ -1,0 +1,223 @@
+.earth-credit {
+  display: block;
+  font-size: 12px;
+  margin-top: 8px;
+}
+.explore a {
+  color: var(--accent);
+  text-decoration: underline;
+}
+.floating-equation {
+  position: absolute;
+  top: 8%;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 10px 22px;
+  pointer-events: none;
+  font-size: clamp(14px, 2.5vw, 25px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .floating-equation {
+    animation: drift-equation 7s ease-in-out infinite alternate;
+  }
+}
+@keyframes drift-equation {
+  to {
+    transform: translate(-40%, 15%);
+  }
+}
+[data-theme="geography"] .film[data-active="true"],
+[data-theme="geography"] .vista,
+[data-theme="geography"] .house .hero,
+[data-theme="current-affairs"] .vista,
+[data-theme="current-affairs"] .film[data-active="true"] {
+  background: radial-gradient(ellipse at center, #153e59, #020620 66%) !important;
+}
+:is([data-theme="geography"], [data-theme="current-affairs"]) .film video {
+  opacity: 0.13;
+  mix-blend-mode: luminosity;
+}
+[data-theme="geography"] .vista,
+[data-theme="current-affairs"] .vista {
+  background:
+    radial-gradient(white 0.6px, transparent 1px) 0 0/67px 51px,
+    radial-gradient(ellipse at center, #153e59, #020620 66%) !important;
+}
+.explore {
+  margin: auto;
+  position: fixed;
+  inset: 0;
+  width: min(94vw, 850px);
+  max-height: 94dvh;
+  padding: 0;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  border-radius: 24px;
+  box-shadow: 0 24px 80px #0009;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.explore::backdrop {
+  background: #050612c9;
+  backdrop-filter: blur(10px);
+}
+.explore header,
+.explore .knobs,
+.explore label,
+.subjects,
+.film-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.explore header {
+  padding: 10px 16px;
+  position: sticky;
+  top: 0;
+  background: var(--bg);
+  z-index: 2;
+}
+.explore h2 {
+  font-size: clamp(20px, 3vw, 32px);
+  flex: 1;
+  margin: 0;
+}
+.explore button {
+  padding: 8px 13px;
+  min-height: 40px;
+  white-space: nowrap;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 30px;
+}
+.explore button:is(:hover, [aria-pressed="true"]) {
+  color: var(--on-accent);
+  background: var(--accent);
+}
+.vista {
+  position: relative;
+  background:
+    linear-gradient(transparent 67%, var(--bg)),
+    var(--scene-image) center/cover;
+  touch-action: none;
+  cursor: grab;
+  overflow: hidden;
+}
+.vista .actors {
+  width: 100%;
+  position: static;
+  display: block;
+  transform: none;
+  pointer-events: auto;
+}
+.explore .clap {
+  position: absolute;
+  bottom: 5%;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--bg);
+}
+.explore .controls {
+  padding: 4px clamp(12px, 3vw, 24px) 16px;
+}
+.explore small {
+  color: var(--muted);
+}
+.knobs,
+.subjects {
+  flex-wrap: wrap;
+  margin: 12px 0;
+}
+.explore .knobs {
+  justify-content: space-between;
+}
+.explore input[type="range"],
+.volume {
+  width: clamp(75px, 16vw, 175px);
+  height: 32px;
+  padding: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.film-strip {
+  overflow: auto;
+  padding: 12px 6px;
+  background:
+    repeating-linear-gradient(90deg, var(--border) 0 8px, transparent 8px 16px) top/100% 5px no-repeat,
+    repeating-linear-gradient(90deg, var(--border) 0 8px, transparent 8px 16px) bottom/100% 5px no-repeat;
+  scrollbar-width: thin;
+}
+.film-strip button {
+  border-radius: 6px;
+  flex: 1 0 max(31%, 135px);
+  cursor: grab;
+}
+.guide-note {
+  margin-top: 12px;
+  line-height: 1.55;
+  min-height: 3.2em;
+}
+.guide-note strong {
+  color: var(--accent);
+  margin-right: 6px;
+}
+.guide-note span {
+  display: inline-block;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .guide-note span {
+    animation: turn-page 0.36s ease-out;
+  }
+}
+@keyframes turn-page {
+  from {
+    opacity: 0;
+    transform: perspective(400px) rotateX(-35deg);
+  }
+}
+.media-tools {
+  align-items: center;
+}
+.media-tools .volume,
+.explore header .volume {
+  width: 72px;
+  padding: 0;
+}
+@media (max-width: 620px) {
+  .explore header {
+    padding: 8px;
+  }
+  .explore .volume,
+  .media-tools .volume {
+    width: 48px;
+  }
+  .explore button {
+    padding: 6px 9px;
+    font-size: 13px;
+  }
+  .explore header {
+    flex-wrap: wrap;
+  }
+  .explore h2 {
+    flex-basis: 100%;
+  }
+  .explore header button:last-child {
+    margin-left: auto;
+  }
+  .media-tools.tour-controls,
+  #root:has(.landing) .media-tools {
+    top: 54px;
+  }
+
+  .landing:not(:has(.atlas)) .mast {
+    justify-content: space-between;
+  }
+  .explore label {
+    font-size: 13px;
+  }
+}

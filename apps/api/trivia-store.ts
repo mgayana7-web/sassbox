@@ -1,27 +1,26 @@
+import { randomInt } from "node:crypto";
 import cors from "cors";
 import express, { type RequestHandler } from "express";
 import { type Db, ObjectId } from "mongodb";
-import { triviaPreviewSchema } from "@sassbox/shared";
+import { QuizGenre, triviaPreviewSchema } from "@sassbox/shared";
 import { bankSchema, type Bank, generate } from "./gemini.js";
 import { credential, tmdb } from "./tmdb.js";
 
-export const offline = bankSchema.parse({
-  questions: [
-    { movieId: 862, prompt: "In Toy Story, what is the name of the cowboy doll?",
-      options: ["Rex", "Woody", "Buzz", "Slinky"], correctIndex: 1, difficulty: "easy" },
-    { movieId: 12, prompt: "What kind of fish is Nemo in Finding Nemo?",
-      options: ["Clownfish", "Blue tang", "Pufferfish", "Angelfish"], correctIndex: 0, difficulty: "easy" },
-    { movieId: 129, prompt: "Where does Chihiro work in Spirited Away?",
-      options: ["A library", "A bakery", "A station", "A bathhouse"], correctIndex: 3, difficulty: "medium" },
-    { movieId: 2062, prompt: "Which city is home to the restaurant in Ratatouille?",
-      options: ["Rome", "Lyon", "Paris", "Nice"], correctIndex: 2, difficulty: "medium" },
-    { movieId: 10681, prompt: "What is the name of the passenger starliner in WALL-E?",
-      options: ["Odyssey", "Axiom", "Orion", "Pioneer"], correctIndex: 1, difficulty: "hard" },
-  ],
-  banter: ["That plot twist deserves popcorn.", "Your comeback just got a sequel!", "Cue the dramatic zoom."],
-});
+import { fallback } from "./offline.js";
+export function shuffled<T>(items: readonly T[]) {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = randomInt(i + 1);
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+export const offline = fallback("animation");
 
 interface Entry {
+  genre: QuizGenre;
+  difficulty: ("moderate" | "hard")[];
   model: string;
   version: number;
   lease: ObjectId;
@@ -31,11 +30,14 @@ interface Entry {
 
 export function triviaStore(database: () => Db, env = process.env, http = fetch) {
   const movies = tmdb(env, http);
-  const key = { model: env.GEMINI_MODEL?.trim() || "", version: 1 };
+  // A cached deck covers both allowed difficulty levels.
+  const key: Pick<Entry, "model" | "version" | "difficulty"> = {
+    model: env.GEMINI_MODEL?.trim() || "", version: 2, difficulty: ["moderate", "hard"],
+  };
   async function setup() {
-    const collection = database().collection<Entry>("triviaCache");
+    const collection = database().collection<Entry>("genreTriviaCache");
     await collection.createIndexes([
-      { key: { model: 1, version: 1 }, unique: true },
+      { key: { genre: 1, difficulty: 1, model: 1, version: 1 }, unique: true },
       { key: { expiresAt: 1 }, expireAfterSeconds: 0 },
     ]);
     return collection;
@@ -46,34 +48,38 @@ export function triviaStore(database: () => Db, env = process.env, http = fetch)
   }
 
   // A short-lived placeholder doubles as a cross-process generation lock and failure cooldown.
-  async function fill() {
+  async function fill(genre: QuizGenre) {
     const collection = await cache();
     const lease = new ObjectId();
     const now = Date.now();
-    await collection.updateOne({ ...key, expiresAt: { $lte: new Date(now) } }, {
+    await collection.updateOne({ ...key, genre, expiresAt: { $lte: new Date(now) } }, {
       $set: { lease, expiresAt: new Date(now + 60_000) }, $unset: { bank: "" },
     }, { upsert: true });
-    const bank = await generate(await movies(), env, http);
-    await collection.updateOne({ ...key, lease }, {
+    const bank = await generate(genre === "animation" ? await movies() : [], env, http, 12000, genre);
+    await collection.updateOne({ ...key, genre, lease }, {
       $set: { bank, expiresAt: new Date(Date.now() + 24 * 3600_000) },
     });
   }
 
-  let pending: Promise<void> | undefined;
-  async function deck(): Promise<Bank> {
+  const pending = new Set<QuizGenre>();
+  async function deck(genre: QuizGenre = "animation"): Promise<Bank> {
+    const backup = fallback(genre);
     try {
-      const row = await (await cache()).findOne({ ...key, expiresAt: { $gt: new Date() } });
+      const row = await (await cache()).findOne({ ...key, genre, expiresAt: { $gt: new Date() } });
       if (row) {
         const parsed = bankSchema.safeParse(row.bank);
-        return parsed.success ? parsed.data : offline;
+        return parsed.success ? parsed.data : backup;
       }
       if (key.model && credential(env.GEMINI_API_KEY) &&
-          (credential(env.TMDB_READ_ACCESS_TOKEN) || credential(env.TMDB_API_KEY))) {
+          (genre !== "animation" || credential(env.TMDB_READ_ACCESS_TOKEN) || credential(env.TMDB_API_KEY))) {
         // Never wait for a provider on the request path. A competing upsert may win the lease.
-        pending ??= fill().catch(() => {}).finally(() => { pending = undefined; });
+        if (!pending.has(genre)) {
+          pending.add(genre);
+          void fill(genre).catch(() => {}).finally(() => pending.delete(genre));
+        }
       }
-    } catch { return offline; }
-    return offline;
+    } catch { return backup; }
+    return backup;
   }
 
   async function stats() {
@@ -90,10 +96,12 @@ export function triviaRouter(store: ReturnType<typeof triviaStore>, auth: { orig
 
   router.use(cors({ origin: auth.origin, credentials: true }), auth.requireAccess);
   router.get("/deck", async (_req, res) => {
-    const { questions } = await store.deck();
+    const genre = QuizGenre.safeParse(_req.query.genre ?? "animation");
+    if (!genre.success) return res.sendStatus(400);
+    const { questions } = await store.deck(genre.data);
     res.set("Cache-Control", "no-store").json({
       questions: questions.map(({ prompt, options, difficulty }) =>
-        triviaPreviewSchema.parse({ prompt, options, difficulty })),
+        triviaPreviewSchema.parse({ prompt, options: shuffled(options), difficulty })),
     });
   });
   if (["development", "test"].includes(process.env.NODE_ENV ?? "")) {

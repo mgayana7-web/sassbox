@@ -53,7 +53,9 @@ test("auth with MongoDB", { skip: uri ? false : "set TEST_MONGODB_URI" }, async 
   assert.equal(registered.status, 201);
   assert.equal(registered.headers.get("access-control-allow-origin"), origin);
   assert.equal(registered.headers.get("access-control-allow-credentials"), "true");
-  const { user, accessToken } = await registered.json();
+  const session = await registered.json();
+  assert.deepEqual(Object.keys(session).sort(), ["accessToken", "user"]);
+  const { user, accessToken } = session;
   assert.deepEqual(user, { id: user.id, username: "player_1", email: "player@example.com" });
   assert.deepEqual(await (await me(accessToken)).json(), { user });
   const stored = await db.collection("users").findOne({ email: user.email });
@@ -80,7 +82,9 @@ test("auth with MongoDB", { skip: uri ? false : "set TEST_MONGODB_URI" }, async 
     const second = cookie(rotated);
     assert.notEqual(first, second);
     const next = await rotated.json();
-    assert.equal((await me(next.accessToken)).status, 200);
+    assert.deepEqual(Object.keys(next).sort(), ["accessToken", "user"]);
+    assert.deepEqual(next.user, user);
+    assert.deepEqual(await (await me(next.accessToken)).json(), { user });
     assert.equal((await post("logout", {}, second)).status, 204);
     assert.equal((await post("refresh", {}, second)).status, 401);
     assert.equal((await me(next.accessToken)).status, 401);

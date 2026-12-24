@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import {
   ChevronRight,
   History as Clock,
@@ -19,11 +19,16 @@ import {
   UserMinus,
 } from "lucide-react";
 import { type Fixture, type Session, logout, type Match } from "./client";
+import { Reel } from "./Reel";
 import { Brand, Avatar } from "./ui";
 import { type Stage, useStage } from "./useStage";
 import { Messages } from "./Messages";
+import { Genres, Token, shows } from "./Genres";
 import { Arena } from "./Arena";
-import { Backdrop, Count } from "./Motion";
+import { lobby, navigate, useRoute } from "./routes";
+import { Explore } from "./themes/Explore";
+import { Actors } from "./themes/Actors";
+import { Count } from "./Motion";
 
 const pages = { Lobby: Home, Friends: Users, History: Clock };
 type Page = keyof typeof pages;
@@ -37,13 +42,16 @@ function Results({ rows }: { rows: Match[] }) {
           <div className="row" key={match.duelId}>
             <span className={"outcome " + match.outcome}>{match.outcome}</span>
             <div className="grow">
-              <b>vs {match.opponent}</b>
+              <button className="history-link" onClick={() => navigate(lobby(match.genre) + "/summary/" + match.duelId)}>
+                vs {match.opponent}
+              </button>
               <small>
                 {new Date(match.finishedAt).toLocaleDateString(undefined, {
                   day: "numeric",
                   month: "short",
                   year: "numeric",
                 })}
+                {" · " + shows[match.genre ?? "animation"][0]}
                 {match.reason !== "complete" && " · " + match.reason}
               </small>
             </div>
@@ -162,7 +170,7 @@ function Friends({ stage, full, manage }: { stage: Stage; full: boolean; manage:
             title="Invite to duel"
             aria-label={"Invite " + f.username}
             className="gold"
-            disabled={!stage.connected || !!stage.game || f.inDuel || !f.online}
+            disabled={stage.quota !== 0 || !stage.connected || !!stage.game || f.inDuel || !f.online}
             onClick={() => void stage.invite(f.userId)}
           >
             <Swords />
@@ -199,12 +207,35 @@ function Friends({ stage, full, manage }: { stage: Stage; full: boolean; manage:
 
 export function House({ session, demo }: { session: Session; demo?: Fixture }) {
   const stage = useStage(session, demo);
-  const [page, go] = useState<Page>("Lobby");
+  const route = useRoute();
+  const page: Page = route.area === "friends" ? "Friends" : route.area === "history" ? "History" : "Lobby";
+  function go(to: Page) {
+    navigate(to === "Lobby" ? lobby(stage.genre) : "/" + to.toLowerCase());
+  }
   const { game, result, history, friends } = stage;
+  const presented = useRef<string | undefined>(undefined);
+  const archive = route.screen === "summary" ? history.matches.find(row => row.duelId === route.id) : undefined;
+  useLayoutEffect(() => {
+    if (result && presented.current === result.duelId && route.screen !== "summary") {
+      stage.setResult(undefined);
+      return;
+    }
+    const match = game ?? result;
+    if (match) {
+      if (result) presented.current = result.duelId;
+      const screen = result ? "summary" : game?.phase === "playing" || game?.phase === "paused" ? "duel" : "queue";
+      const genre = game?.anyGenre ? stage.genre : match.genre;
+      navigate(lobby(genre) + "/" + screen + "/" + match.duelId, !!route.screen || !!demo);
+    } else if (archive) {
+      navigate(lobby(archive.genre) + "/summary/" + archive.duelId, true);
+    } else if (route.screen === "queue" || route.screen === "duel") {
+      if (stage.connected) navigate(lobby(stage.genre), true);
+    }
+  }, [game, result, archive, route.path, stage.genre, stage.connected]);
   const peer = friends.find((f) => f.userId === stage.dm);
   const arena = result || game?.phase === "playing" || game?.phase === "paused";
   const opponent = friends.find((f) => (game ?? result)?.players.includes(f.userId))?.username ?? "Opponent";
-  const scene = result ? "summary" : arena ? "arena" : page;
+  const scene = result || archive ? "summary" : arena ? "arena" : page;
   useLayoutEffect(() => {
     window.scrollTo(0, 0);
   }, [scene]);
@@ -222,7 +253,7 @@ export function House({ session, demo }: { session: Session; demo?: Fixture }) {
   }
   return (
     <div className={"house" + (arena ? " onstage" : "")}>
-      <Backdrop />
+
       <header>
         <div className="wrap row">
           <Brand />
@@ -251,6 +282,7 @@ export function House({ session, demo }: { session: Session; demo?: Fixture }) {
             </nav>
           )}
           <div className="profile row">
+            {!game && !arena && !peer && <Reel demo />}
             <div>
               <b>{session.user.username}</b>
               <small>
@@ -281,9 +313,9 @@ export function House({ session, demo }: { session: Session; demo?: Fixture }) {
           <div className="banner row" role="status">
             <span className="grow">
               {incoming
-                ? opponent + " invited you to a duel"
+                ? opponent + " invited you to play · " + shows[game.genre][0]
                 : game.phase === "queued"
-                  ? "Waiting for a friend to join the queue…"
+                  ? (game.mode === "public" ? "Finding a random opponent" : "Waiting for a friend") + " · " + (game.anyGenre ? "Any genre" : shows[game.genre][0])
                   : game.phase === "invited"
                     ? "Waiting for " + opponent + "…"
                     : "Opening the lobby…"}
@@ -291,6 +323,7 @@ export function House({ session, demo }: { session: Session; demo?: Fixture }) {
             {incoming && (
               <button
                 className="primary"
+                disabled={stage.quota !== 0}
                 onClick={() =>
                   void stage.command((s) => s.emitWithAck("duel:accept", { duelId: game.duelId }))
                 }
@@ -317,10 +350,22 @@ export function House({ session, demo }: { session: Session; demo?: Fixture }) {
               go("Lobby");
             }}
           />
+        ) : route.screen === "summary" && !game ? (
+          <section className="panel summary">
+            {archive ? <>
+              <div className="eyebrow">{shows[archive.genre][0]} · {archive.outcome}</div>
+              <h1>{archive.score} – {archive.against}</h1>
+              <p>vs {archive.opponent} · {archive.rating} Elo ({signed(archive.delta)})</p>
+            </> : <p role="status">No matching result in your recent history.</p>}
+            <button onClick={() => go("History")}>History</button>
+            <button onClick={() => go("Lobby")}>Back to lobby</button>
+          </section>
         ) : page === "Lobby" ? (
           <>
+            <Genres stage={stage} />
             <section className="hero">
-              <Backdrop scenic />
+              <Actors key={stage.genre} genre={stage.genre} frozen={!!peer} />
+
               <div className="marquee">
                 <div className="eyebrow">✦ &nbsp; Now playing</div>
                 <small className={!stage.connected || game ? "waiting" : ""}>
@@ -334,9 +379,10 @@ export function House({ session, demo }: { session: Session; demo?: Fixture }) {
                 </small>
               </div>
               <h1>
-                Animation <em>Duel</em>
+                {game?.anyGenre ? "Any genre" : shows[game?.genre ?? stage.genre][0]} <em>Duel</em>
               </h1>
-              <p>Animated film trivia for two. Bragging rights for one.</p>
+              <Token quota={stage.quota} />
+              {!game && <Explore lobby key={"explore-"+stage.genre} genre={stage.genre}/>}
               <div className="row rules">
                 <span>
                   <Users />1 vs 1
@@ -349,14 +395,21 @@ export function House({ session, demo }: { session: Session; demo?: Fixture }) {
                   15s each
                 </span>
               </div>
-              <button
-                className="primary"
-                disabled={!!game || !stage.connected}
-                onClick={() => void stage.command((s) => s.emitWithAck("duel:queue", {}))}
-              >
-                <Swords />
-                {game?.phase === "queued" ? "In the queue" : "Join friends’ queue"}
-              </button>
+              <div className="queue-actions">
+                {(["public", "friends"] as const).map(mode => (
+                  <button key={mode} className={mode === "public" ? "primary" : "friend-queue"}
+                    disabled={!!game || !stage.connected || stage.quota !== 0}
+                    onClick={() => void stage.command(s => s.emitWithAck("duel:queue", { genre: stage.genre, mode }))}>
+                    <Swords />
+                    {game?.phase === "queued" && game.mode === mode ? "In the queue" :
+                      mode === "public" ? "Random opponent" : "Friends’ queue"}
+                  </button>
+                ))}
+                <button className="link" disabled={!!game || !stage.connected || stage.quota !== 0}
+                  onClick={() => void stage.command(s => s.emitWithAck("duel:queue", { mode: "public" }))}>
+                  Quick match · Any genre
+                </button>
+              </div>
             </section>
             <div className="columns">
               <Friends stage={stage} full={false} manage={manage} />

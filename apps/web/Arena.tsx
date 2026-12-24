@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { shows } from "./Genres";
+import {useTour} from "./themes/tour";
+import { useEffect, useRef, useState } from "react";
 import { Flag, LockKeyhole, RotateCw, Trophy, WifiOff } from "lucide-react";
 import type { PublicUser } from "@sassbox/shared";
 import { Clock, Count, useSeconds } from "./Motion";
@@ -25,6 +27,15 @@ export function Arena({
 }) {
   const { game, result, review, connected } = stage;
   const [choice, choose] = useState<{ key: string; option: number; pending: boolean }>();
+  const {chime}=useTour()
+  const played=useRef("")
+  useEffect(()=>{
+    if(!review||!review.answer||!game||game.duelId!==review.duelId)return
+    const stamp=review.duelId+"-"+review.round
+    if(played.current===stamp||choice?.key!==stamp||choice.pending||game.round!==review.round)return
+    played.current=stamp
+    chime(game.question?.options[choice.option]===review.answer?"correct":"wrong")
+  },[review,choice,game,chime])
   const seconds = useSeconds(game?.deadline);
   const match = result ?? game;
   if (!match) return null;
@@ -78,7 +89,7 @@ export function Arena({
     const record = stage.history.matches.find((row) => row.duelId === result.duelId);
     return (
       <section className={"arena summary panel " + outcome}>
-        <div className="eyebrow">✦ &nbsp; Final score &nbsp; ✦</div>
+        <div className="eyebrow">✦ &nbsp; {shows[result.genre][0]} · Final score &nbsp; ✦</div>
         <h1>{outcome === "draw" ? "A draw" : outcome === "win" ? "You won!" : "You lost"}</h1>
         {score}
         <p>
@@ -101,14 +112,14 @@ export function Arena({
         <div className="row actions">
           <button
             className="primary"
-            disabled={!connected || stage.waiting}
+            disabled={!connected || stage.waiting || stage.quota !== 0 || result.mode === "public"}
             onClick={async () => {
               const id = await stage.command((s) => s.emitWithAck("duel:rematch", { duelId: result.duelId }));
               if (id === result.duelId) stage.vote(true);
             }}
           >
             <RotateCw />
-            {stage.waiting ? "Waiting for opponent…" : "Rematch"}
+            {stage.quota !== 0 ? "Play recharging" : stage.waiting ? "Waiting for opponent…" : "Rematch"}
           </button>
           <button onClick={back}>Back to lobby</button>
         </div>
@@ -119,7 +130,7 @@ export function Arena({
   if (!game) return null;
   return (
     <section className="arena">
-      <div className="eyebrow round">Round {game.round} of 5</div>
+      <div className="eyebrow round">{shows[game.genre][0]} · Round {game.round} of 5</div>
       {score}
       {paused ? (
         <div className="banner reconnect pause" role="status">

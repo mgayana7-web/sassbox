@@ -1,116 +1,139 @@
-/* Composited scenery. All gradient and noise textures stay fixed within their layers. */
-.backdrop,
-.backdrop > *,
-.backdrop::after,
-.backdrop::before {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-.backdrop {
-  z-index: -1;
-  isolation: isolate;
-  overflow: hidden;
-  contain: paint;
-}
-.house > .backdrop {
-  position: fixed;
-}
-.backdrop::before,
-.backdrop::after {
-  content: "";
-}
-.panorama {
-  background: url(/theater.webp) center 26% / cover;
-  transform-origin: 32% 42%;
-  animation: drift 32s ease-in-out alternate infinite;
-}
-.backdrop::before {
-  background:
-    radial-gradient(ellipse at 50% -18%, #7f668b46, transparent 66%),
-    linear-gradient(150deg, #251c3e4d, transparent 68%);
-}
-.backdrop::after {
-  background:
-    radial-gradient(ellipse at center, transparent 38%, #08051463 100%),
-    url(/grain.svg) repeat;
-  opacity: 0.075;
-}
-.dust {
-  background-image:
-    radial-gradient(circle at 23% 14%, #ffdf98 0.8px, transparent 1.6px),
-    radial-gradient(circle at 74% 35%, #ffdb93 0.6px, transparent 1.1px),
-    radial-gradient(circle at 54% 77%, #ffedbb 0.8px, transparent 1.5px);
-  background-size:
-    263px 241px,
-    141px 197px,
-    323px 279px;
-  opacity: 0.25;
-  mask-image: linear-gradient(#000, transparent 95%);
-}
-.beam {
-  inset: -8% auto auto 7%;
-  width: 46%;
-  height: 118%;
-  transform-origin: 50% 0%;
-  background: conic-gradient(
-    from 159deg at 50% 0%,
-    transparent 0deg,
-    #f2cdf208 6deg,
-    #ffddb82b 15deg,
-    #fff0ce3b 21deg,
-    #ebdbff1a 29deg,
-    transparent 41deg
-  );
-  mask-image: linear-gradient(#000, transparent 93%);
-  opacity: 0.45;
-  transform: rotate(-24deg);
-  animation: pan-left 19s ease-in-out infinite alternate;
-}
-.beam.right {
-  left: auto;
-  right: 7%;
-  transform: rotate(27deg);
-  animation: pan-right 23s ease-in-out infinite alternate;
-}
-.scenic .beam {
-  left: 7%;
-  height: 91%;
-  top: -45%;
-  opacity: 0.72;
-  transform-origin: 50% 100%;
-}
-.scenic .beam.right {
-  left: 12%;
-  right: auto;
-}
-.scenic .beam {
-  background: conic-gradient(
-    from -12deg at 50% 100%,
-    transparent,
-    #ffeec428 6deg,
-    #ffecc769 12deg,
-    #ffdaa311 19deg,
-    transparent 24deg
-  );
-  mask-image: linear-gradient(transparent, #000 65%, transparent 99%);
-}
-.scenic::after {
-  z-index: 1;
-  opacity: 1;
-  background: var(--shade);
-}
-.scenic .dust {
-  opacity: 0.5;
-}
-.house.onstage .beam {
-  opacity: 0.78;
-}
-.hero .scenic {
-  transform: scaleX(-1);
-}
+
 .scene {
-  animation: reveal 0.48s cubic-bezier(0.18, 0.75, 0.2, 1) both;
+  animation: curtain 480ms cubic-bezier(.18,.75,.2,1);
+}
+@keyframes curtain {
+  from {
+    clip-path: inset(0 38%);
+    opacity: .2;
+    transform: scale(.985);
+  }
+  to {
+    clip-path: inset(-10%);
+    opacity: 1;
+    transform: none;
+  }
+}
+.scene .hero, .choices button:not(.picked) {
+  animation: reveal 280ms ease-out backwards;
+}
+.choices button:not(.picked):nth-child(2) { animation-delay: 45ms; }
+.choices button:not(.picked):nth-child(3) { animation-delay: 90ms; }
+.choices button:not(.picked):nth-child(4) { animation-delay: 135ms; }
+.choices .picked svg {
+  animation: lock-in 260ms ease-out;
+}
+@keyframes lock-in {
+  from { transform: translateY(-4px) scale(.72); opacity: 0; }
+  70% { transform: scale(1.12); }
+}
+.count:active { transform: scale(.96); }
+.count { transition: transform 160ms ease-out; }
+.drawer[open][data-closing="true"] {
+  animation: slide-out 220ms ease-in both;
+}
+.drawer[open][data-closing="true"]::backdrop {
+  animation: fade 220ms ease-in reverse both;
+}
+@keyframes slide-out {
+  to { transform: translate3d(100%,0,0); opacity: 0; }
+}
+
+body:has(.opening[open]) { overflow: hidden; }
+.entry .replay {
+  position: absolute;
+  right: 6vw;
+  top: clamp(22px,5vh,42px);
+}
+.replay, .opening button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--gold);
+  font-size: 14px;
+  padding: 12px;
+}
+.profile .replay span { display: none; }
+.opening[open] {
+  margin: 0;
+  border: 0;
+  max-width: none;
+  max-height: none;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  color: var(--paper);
+  background: radial-gradient(ellipse at center, #241735ed, #0d0b1afa), var(--scene-image, none) center / cover;
+  cursor: pointer;
+  animation: part-curtain 390ms 4.8s ease-in forwards;
+}
+.opening::backdrop { background: transparent; }
+.opening button {
+  position: absolute;
+  bottom: 6%;
+}
+.projection {
+  width: min(90vw, 960px);
+  padding: 4vh 0;
+}
+.projection .crest { width: 58px; color: var(--gold); }
+.frames {
+  display: grid;
+  align-items: center;
+  margin: 4vh auto;
+  mask-image: linear-gradient(transparent, black 12% 88%, transparent);
+}
+.frames em {
+  grid-area: 1 / 1;
+  padding: .55em 0;
+  font: italic 500 clamp(30px,5vw,68px)/1.12 var(--display);
+  letter-spacing: -.035em;
+  text-wrap: balance;
+  animation: drop-frame 1.68s both;
+}
+.frames em:nth-child(2) { animation-delay: 1.6s; }
+.frames em:nth-child(3) { animation-delay: 3.2s; color: var(--gold); }
+.track {
+  width: min(210px,60%);
+  margin: auto;
+  background: #ffffff24;
+}
+.track::before {
+  content: "";
+  display: block;
+  height: 2px;
+  background: var(--brass);
+  transform-origin: left;
+  animation: run-film 4.8s linear both;
+}
+@keyframes run-film {
+  from { transform: scaleX(0); }
+}
+@keyframes drop-frame {
+  0% { transform: translateY(-90%); opacity: 0; }
+  19%, 80% { transform: none; opacity: 1; }
+  100% { transform: translateY(90%); opacity: 0; }
+}
+@keyframes part-curtain {
+  from { clip-path: inset(0); }
+  to { clip-path: inset(0 50%); opacity: 0; }
+}
+.opening[open]:has(button:focus),
+.opening:has(button:focus) em,
+.opening:has(button:focus) .track::before {
+  animation-play-state: paused;
+}
+@media (hover:hover) {
+  .opening[open][data-moved]:has(:hover),
+  .opening[data-moved]:has(:hover) em,
+  .opening[data-moved]:has(:hover) .track::before {
+    animation-play-state: paused;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .replay, .profile .replay { display: none; }
 }
 .question,
 .summary {

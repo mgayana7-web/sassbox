@@ -5,7 +5,7 @@ import test from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 import { MongoClient, ObjectId } from "mongodb";
 import { io, type Socket } from "socket.io-client";
-import type { ClientToServerEvents, ServerToClientEvents } from "@sassbox/shared";
+import { dmSchema, type ClientToServerEvents, type ServerToClientEvents } from "@sassbox/shared";
 import { createApp } from "./app.js";
 
 const uri = process.env.TEST_MONGODB_URI;
@@ -134,11 +134,12 @@ test("social with MongoDB", { skip: uri ? false : "set TEST_MONGODB_URI", timeou
     const received = new Promise(resolve => bob.once("dm:receive", resolve));
     const result = await alice.timeout(3000).emitWithAck("dm:send", { recipientId: b.id, text: "first" });
     assert.ok(result.ok);
+    assert.deepEqual(result.message, dmSchema.parse(result.message));
     assert.deepEqual(await received, result.message);
     const second = await api(b, "dm/" + a.id, 201, { text: "second" });
     const third = await api(a, "dm/" + b.id, 201, { text: "third" });
     const page = await api(a, "dm/" + b.id + "?limit=2", 200);
-    assert.deepEqual(page.messages, [third, second]);
+    assert.deepEqual(page.messages, [dmSchema.parse(third), dmSchema.parse(second)]);
     const last = await api(b, "dm/" + a.id + "?cursor=" + page.nextCursor, 200);
     assert.deepEqual(last, { messages: [result.message], nextCursor: null });
     await api(b, "dm/" + a.id + "?cursor=bad", 400);

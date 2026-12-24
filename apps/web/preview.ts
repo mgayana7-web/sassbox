@@ -10,7 +10,7 @@ export function fixture(page: string): Fixture {
   }));
   const matches: Match[] = friends.map((f, i) => ({
     duelId: String(i),
-    opponent: f.username,
+    genre: "science", mode: "public", opponent: f.username,
     score: [618, 412, 563, 505][i],
     against: [496, 573, 411, 387][i],
     rating: [1284, 1270, 1285, 1269][i],
@@ -30,15 +30,19 @@ export function fixture(page: string): Fixture {
     recipientId: i === 1 ? "0" : "me",
     createdAt: new Date(Date.now() - (3 - i) * 60000).toISOString(),
   }));
-  const duel = { duelId: "0", players: ["me", "0"] };
+  const duel = { mode: "friends" as const, genre: "animation" as const, duelId: "0", players: ["me", "0"] };
   return {
+    locked: ["cooldown", "summary"].includes(page),
     session,
     friends,
     messages,
     history: { matches, rating: 1284 },
     dm: page === "dm" ? "0" : undefined,
     game:
-      page === "duel"
+      page === "queue" ? {
+        duelId: "queue", mode: "public", genre: "science", players: ["me"], scores: [0, 0],
+        phase: "queued", round: 0, serverTime: Date.now(), deadline: Date.now() + 60000, submitted: false,
+      } : page === "duel"
         ? {
             ...duel,
             round: 3,
@@ -48,9 +52,9 @@ export function fixture(page: string): Fixture {
             scores: [268, 136],
             phase: "playing",
             question: {
-              prompt: "In Spirited Away, where does Chihiro work to rescue her parents?",
-              options: ["A tea house", "A flower shop", "A bathhouse", "A train station"],
-              difficulty: "medium",
+              prompt: "In Spirited Away, what does Chihiro receive from the river spirit after removing the debris?",
+              options: ["A hair tie", "A bitter dumpling", "A train ticket", "A gold nugget"],
+              difficulty: "moderate",
             },
           }
         : undefined,

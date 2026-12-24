@@ -13,6 +13,8 @@ export type Session = { user: PublicUser; accessToken: string };
 export type Friend = { userId: string; username: string; online: boolean; inDuel: boolean };
 export type Contact = Pick<Friend, "userId" | "username"> & { kind: "sent" | "received" | "blocked" };
 export type Match = {
+  genre: DuelResult["genre"];
+  mode: DuelResult["mode"];
   duelId: string;
   opponent: string;
   rating: number;
@@ -31,6 +33,7 @@ export type Fixture = {
   messages: DirectMessage[];
   game?: DuelState;
   result?: DuelResult;
+  locked?: boolean;
   dm?: string;
 };
 export type Live = Socket<ServerToClientEvents, ClientToServerEvents>;
@@ -116,7 +119,7 @@ export function refresh() {
 export async function api<T>(path: string, body?: object, retry = true): Promise<T> {
   const session = current;
   if (!session) throw Error(failure(401));
-  const res = await fetch(base + "/api/social/" + path, {
+  const res = await fetch(base + (path === "quota" ? "/api/duel/quota" : "/api/social/" + path), {
     method: body ? "POST" : "GET",
     headers: { Authorization: "Bearer " + session.accessToken, "Content-Type": "application/json" },
     body: JSON.stringify(body),

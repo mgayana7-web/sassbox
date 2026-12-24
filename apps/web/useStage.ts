@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { DirectMessage, DuelAck, DuelResult, DuelState, ServerToClientEvents } from "@sassbox/shared";
+import { chooseWorld, useRoute } from "./routes";
+import type { QuizGenre, QuizQuota, DirectMessage, DuelAck, DuelResult, DuelState, ServerToClientEvents } from "@sassbox/shared";
 import {
   api,
   connect,
@@ -16,6 +17,10 @@ type Review = Pick<Parameters<ServerToClientEvents["duel:resolved"]>[0], "duelId
   answer?: string;
 };
 export function useStage(session: Session, demo?: Fixture) {
+  const { genre } = useRoute();
+  const selectGenre = (id: QuizGenre) => void chooseWorld(id);
+  const [quota, setQuota] = useState<number | null>(() =>
+    demo ? demo.locked ? Date.now() + 21600000 : 0 : null);
   const [friends, setFriends] = useState<Friend[]>(demo?.friends ?? []);
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [history, setHistory] = useState<History>(demo?.history ?? { matches: [], rating: 1200 });
@@ -31,6 +36,21 @@ export function useStage(session: Session, demo?: Fixture) {
   const live = useMemo(() => (demo ? null : connect(session.accessToken)), [session, demo]);
   const last = useRef(game);
   const error = (e: unknown) => say(e instanceof Error ? e.message : failure(503));
+
+  const request = useRef(0);
+  function syncQuota() {
+    if (demo) return;
+    const n = ++request.current;
+    void api<QuizQuota>("quota").then(({ available, nextAvailableAt, serverNow }) => {
+      if (n === request.current) setQuota(available ? 0 :
+        Date.now() + Date.parse(nextAvailableAt!) - Date.parse(serverNow));
+    }).catch(error);
+  }
+  useEffect(() => {
+    if (!quota) return;
+    const timer = setTimeout(() => demo ? setQuota(0) : syncQuota(), Math.max(0, quota - Date.now()) + 50);
+    return () => clearTimeout(timer);
+  }, [quota, demo]);
 
   async function roster() {
     if (demo) return;
@@ -63,10 +83,14 @@ export function useStage(session: Session, demo?: Fixture) {
     }
     let renewal = setTimeout(renew, 14 * 60000);
     const poll = setInterval(() => {
-      if (!document.hidden) void roster().catch(error);
+      if (!document.hidden) {
+        void roster().catch(error);
+        syncQuota();
+      }
     }, 15000);
     live.on("connect", () => {
       online(true);
+      syncQuota();
       const previous = last.current;
       if (previous) {
         // The server may have settled a forfeit or closed the lobby while this tab was away.
@@ -123,6 +147,8 @@ export function useStage(session: Session, demo?: Fixture) {
       last.current = undefined;
       setGame(undefined);
       setResult(data);
+      setQuota(null);
+      syncQuota();
       records();
     });
     live.connect();
@@ -154,6 +180,10 @@ export function useStage(session: Session, demo?: Fixture) {
     if (!live.connected) return say("Waiting for a connection…");
     try {
       const reply = await run(live);
+      if (!reply.ok && reply.code === "QUIZ_COOLDOWN") {
+        syncQuota();
+        return say("Your next play is still recharging.");
+      }
       if (!reply.ok) throw Error(failure(reply.status));
       return reply.duelId;
     } catch (e) {
@@ -161,11 +191,12 @@ export function useStage(session: Session, demo?: Fixture) {
     }
   }
   async function invite(userId: string) {
-    const duelId = await command((s) => s.emitWithAck("duel:create", {}));
+    const duelId = await command((s) => s.emitWithAck("duel:create", { genre }));
     if (duelId) await command((s) => s.emitWithAck("duel:invite", { userId, duelId }));
   }
 
   return {
+    quota, genre, selectGenre,
     friends,
     contacts,
     history,

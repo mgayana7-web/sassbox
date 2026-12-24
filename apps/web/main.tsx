@@ -1,159 +1,58 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { ArrowRight, Eye, EyeOff, Film, LockKeyhole, Mail, UserRound } from "lucide-react";
-import { loginSchema, registerSchema } from "@sassbox/shared";
-import { refresh, signIn, type Fixture, type Session } from "./client";
-import { House } from "./House";
+import { Tour, useDirector } from "./themes/tour";
+import { refresh, type Fixture, type Session } from "./client";
 import { Brand } from "./ui";
-import { Backdrop } from "./Motion";
+import { Landing } from "./Landing";
+import { lobby, navigate, remember, useRoute } from "./routes";
+import { themes } from "./themes";
+import { World } from "./themes/World";
 import "./style.css";
 import "./motion.css";
+import "./storybook.css";
+import "./themes/world.css";
+import "./themes/tour.css";
 
-function Auth() {
-  const [register, mode] = useState(false);
-  const [visible, show] = useState(false);
-  const [error, warn] = useState("");
-  const [busy, wait] = useState(false);
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const data = Object.fromEntries(new FormData(event.currentTarget));
-    const parsed = (register ? registerSchema : loginSchema).safeParse(data);
-    if (!parsed.success) return warn("Check your email, password and username.");
-    wait(true);
-    try {
-      await signIn(register ? "register" : "login", parsed.data);
-    } catch (err) {
-      warn((err as Error).message);
-    } finally {
-      wait(false);
+const House = lazy(() => import("./House").then(m => ({ default: m.House })));
+
+function App({ demo, guest }: { demo?: Fixture; guest: boolean }) {
+  const [session, change] = useState<Session | null | undefined>(guest ? null : demo?.session);
+
+  const route = useRoute();
+  const { genre, area } = route;
+  const tour = useDirector(genre, session === null && area === "signup");
+  useLayoutEffect(() => {
+    if (area === "g" || area === "signup") remember(genre);
+    if (location.pathname !== route.path) return;
+    if (area === "g" && route.path.split("/")[2] !== themes[genre].slug) {
+      navigate(lobby(genre) + route.path.split("/").slice(3).map(s => "/" + s).join(""), true);
+    } else if (session && !["g", "friends", "history"].includes(area)) {
+      navigate(lobby(genre), true);
+    } else if (!session && area === "signup" && route.path !== "/signup" && route.path !== "/signup/" + themes[genre].slug) {
+      navigate("/signup/" + themes[genre].slug, true);
     }
-  }
-  return (
-    <main className="entry">
-      <Backdrop scenic />
-      <Brand />
-      <section className="pitch">
-        <div className="eyebrow">
-          <Film size={17} /> Animated movie trivia
-        </div>
-        <h1>
-          Movie magic.
-          <br />
-          <em>Friendly rivalry.</em>
-        </h1>
-        <p>
-          Challenge a friend to five rounds of animated film trivia.
-          <br className="wide" /> Quick answers, sharp wit, and a little sass.
-        </p>
-      </section>
-      <div className="admission">
-        <form className="ticket" onSubmit={submit}>
-          <div className="ornament" aria-hidden="true">
-            ✦ &nbsp; Admit one &nbsp; ✦
-          </div>
-          <h2>{register ? "Join the show" : "Welcome back"}</h2>
-          <p>{register ? "Create your SassBox account." : "Sign in to enter the lobby."}</p>
-          {register && (
-            <label>
-              Username
-              <div className="field">
-                <UserRound />
-                <input
-                  name="username"
-                  required
-                  autoComplete="username"
-                  placeholder="Your screen name"
-                  pattern="[a-zA-Z0-9_]{3,30}"
-                  title="3–30 letters, numbers or underscores"
-                />
-              </div>
-            </label>
-          )}
-          <label>
-            Email address
-            <div className="field">
-              <Mail />
-              <input type="email" name="email" placeholder="you@example.com" autoComplete="email" required />
-            </div>
-          </label>
-          <label>
-            Password
-            <div className="field">
-              <LockKeyhole />
-              <input
-                type={visible ? "text" : "password"}
-                name="password"
-                required
-                minLength={12}
-                maxLength={128}
-                placeholder={register ? "12+ characters" : "Enter your password"}
-                autoComplete={register ? "new-password" : "current-password"}
-              />
-              <button
-                type="button"
-                aria-label={visible ? "Hide password" : "Show password"}
-                onClick={() => show(!visible)}
-              >
-                {visible ? <EyeOff /> : <Eye />}
-              </button>
-            </div>
-          </label>
-          {error && (
-            <p className="error" role="alert">
-              {error}
-            </p>
-          )}
-          <button className="primary" disabled={busy}>
-            {busy ? "One moment…" : register ? "Create account" : "Sign in"}
-            <ArrowRight size={19} />
-          </button>
-          <div className="stub">
-            <div>
-              {register ? "Already a member?" : "New to SassBox?"}{" "}
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => {
-                  mode(!register);
-                  warn("");
-                  show(false);
-                }}
-              >
-                {register ? "Sign in" : "Create account"}
-              </button>
-            </div>
-          </div>
-        </form>
-      </div>
-    </main>
-  );
-}
-
-function App({ demo }: { demo?: Fixture }) {
-  const [session, change] = useState<Session | null | undefined>(demo?.session);
+  }, [route.path, session, genre, area]);
   useEffect(() => {
     if (demo) return;
     const listener = (e: Event) => change((e as CustomEvent<Session | null>).detail);
     window.addEventListener("session", listener);
-    refresh().catch(() => change(null));
+    if (!guest) refresh().catch(() => change(null));
     return () => window.removeEventListener("session", listener);
-  }, [demo]);
+  }, [demo, guest]);
+  const loading = <div className="loading" role="status"><Brand />{themes[genre].loading}</div>;
   return (
-    <>
-      {session === undefined ? (
-        <div className="loading">
-          <Brand />
-        </div>
-      ) : session ? (
-        <House key={session.user.id} session={session} demo={demo} />
+    <Tour.Provider value={tour}>
+      <World genre={genre} />
+      {session === undefined ? loading : session ? (
+        <Suspense fallback={loading}><House key={session.user.id} session={session} demo={demo} /></Suspense>
       ) : (
-        <Auth />
+        <Landing />
       )}
       {import.meta.env.DEV && (
         <aside className="preview">
           {demo ? (
             <>
-              {["lobby", "dm", "duel", "summary"].map((name) => (
+              {["signup", "signin", "lobby", "cooldown", "queue", "dm", "duel", "summary"].map((name) => (
                 <a key={name} href={"?preview=" + name}>
                   {name}
                 </a>
@@ -165,13 +64,15 @@ function App({ demo }: { demo?: Fixture }) {
           )}
         </aside>
       )}
-    </>
+    </Tour.Provider>
   );
 }
 
 async function boot() {
   const page = new URLSearchParams(location.search).get("preview");
-  const demo = import.meta.env.DEV && page ? (await import("./preview")).fixture(page) : undefined;
-  createRoot(document.getElementById("root")!).render(<App demo={demo} />);
+  const guest = import.meta.env.DEV && (page === "signin" || page === "signup");
+  if (guest && location.pathname === "/") navigate("/" + page, true);
+  const demo = import.meta.env.DEV && page && !guest ? (await import("./preview")).fixture(page) : undefined;
+  createRoot(document.getElementById("root")!).render(<App demo={demo} guest={guest} />);
 }
 void boot();

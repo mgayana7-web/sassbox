@@ -1,0 +1,209 @@
+/* Preloaded media is never composited with the active scene. */
+@property --accent {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+@property --surface {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+@property --bg {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+:root[data-theme] {
+  transition:
+    --accent 0.6s,
+    --surface 0.6s,
+    --bg 0.6s;
+}
+.tour-controls {
+  position: fixed;
+}
+.account input {
+  scroll-margin-top: 90px;
+}
+.landscape {
+  transition: background-color 0.6s;
+}
+.landscape .film[data-active] {
+  animation: breathe 10s ease-in-out infinite;
+}
+.landscape .film[data-active="false"] {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .landscape .film[data-active="true"] video {
+    animation: project 0.6s ease-out;
+  }
+  @keyframes project {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+}
+.landscape .film[data-active="true"] {
+  opacity: 1;
+}
+.landscape[data-paused="true"] .film[data-active] {
+  animation-play-state: paused;
+}
+.actors {
+  position: absolute;
+  pointer-events: none;
+  left: 50%;
+  top: 46%;
+  width: min(56vw, 108vh);
+  height: auto;
+  transform: translate(-50%, -50%);
+}
+.entrance {
+  position: fixed;
+  width: min(90vw, 414px);
+  background: var(--glass);
+  color: var(--text);
+  padding: 32px;
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+  border-radius: 26px;
+  backdrop-filter: blur(20px);
+}
+.entrance::backdrop {
+  background: #05051188;
+  backdrop-filter: blur(5px);
+}
+.entrance h2 {
+  font-size: 36px;
+  margin: 15px 0 25px;
+}
+.entrance button {
+  width: 100%;
+  min-height: 46px;
+}
+.entrance button + button {
+  margin-top: 8px;
+}
+.atlas {
+  width: 100%;
+}
+.destinations {
+  position: relative;
+  display: flex;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--accent) transparent;
+  padding: 6px 4px 10px;
+  scroll-snap-type: x proximity;
+}
+.destinations button {
+  flex: 0 0 clamp(206px, 18vw, 280px);
+  scroll-snap-align: center;
+  padding-inline: 16px;
+  background-color: var(--surface);
+}
+.invitation h1 {
+  animation: fade 0.6s both;
+}
+.invitation h1 em,
+.primary,
+.crest,
+.eyebrow {
+  transition:
+    color 0.6s,
+    border-color 0.6s;
+}
+.atlas .eyebrow span {
+  font-size: 10px;
+  color: var(--muted);
+  letter-spacing: 0.1em;
+}
+.invitation .actors {
+  display: block;
+  position: static;
+  transform: none;
+  width: min(100%, 478px, 53vh);
+  margin: 0 auto 12px;
+}
+.invitation-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 20px;
+}
+.invitation-actions .try,
+.summon {
+  margin: 0;
+  font-size: 14px;
+  padding: 0 16px;
+}
+.summon {
+  background: #050617c9;
+  color: var(--text);
+  border-radius: 30px;
+  border: 1px solid var(--border);
+  min-height: 44px;
+}
+.summon span {
+  color: var(--accent);
+}
+.summon:hover {
+  background: var(--surface);
+}
+.media-tools button span {
+  padding-right: 6px;
+}
+.landing .invitation {
+  margin-top: 0;
+}
+.landing .invitation h1 {
+  font-size: clamp(37px, 4.3vw, 74px);
+}
+@media (max-width: 760px) {
+  .landing .invitation {
+    margin-top: 32px;
+  }
+  .landing .invitation h1 {
+    font-size: clamp(38px, 10vw, 56px);
+  }
+  .invitation-actions .try,
+  .summon {
+    font-size: 13px;
+    padding-inline: 12px;
+  }
+  .media-tools button span {
+    display: none;
+  }
+  .destinations {
+    display: flex;
+    gap: 10px;
+    overflow-x: auto;
+    padding: 6px 3px;
+    scroll-snap-type: x proximity;
+    scrollbar-width: thin;
+  }
+  .destinations button {
+    flex: 0 0 min(74vw, 260px);
+    scroll-snap-align: center;
+  }
+  .tour-controls {
+    top: 12px;
+    right: 3%;
+    background: #05061791;
+    border-radius: 26px;
+    padding: 4px;
+  }
+  .media-tools {
+    gap: 4px;
+  }
+  .media-tools button {
+    min-width: 40px;
+    height: 40px;
+  }
+}

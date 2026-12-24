@@ -1,16 +1,6 @@
 import { useEffect, useState, type CSSProperties } from "react";
 
-// The theatre and beams are independent, clipped compositing layers.
-export function Backdrop({ scenic = false }: { scenic?: boolean }) {
-  return (
-    <div className={scenic ? "backdrop scenic" : "backdrop"} aria-hidden="true">
-      {scenic && <div className="panorama" />}
-      <div className="beam left" />
-      <div className="beam right" />
-      <div className="dust" />
-    </div>
-  );
-}
+
 
 // Stable columns of tabular figures. Only the reel transforms move, never the text layout.
 export function Count({ value }: { value: number }) {

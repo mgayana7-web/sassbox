@@ -8,6 +8,19 @@ import { bankSchema, generate } from "./gemini.js";
 import { tmdb } from "./tmdb.js";
 import { offline, triviaStore } from "./trivia-store.js";
 
+import { QuizGenre } from "@sassbox/shared";
+import { fallback } from "./offline.js";
+
+test("all genre banks have five moderate/hard questions with distinct choices", () => {
+  for (const genre of QuizGenre.options) {
+    const bank = fallback(genre);
+    assert.equal(bank.questions.length, 5);
+    for (const q of bank.questions) {
+      assert.match(q.difficulty, /^(moderate|hard)$/);
+      assert.equal(new Set(q.options).size, 4);
+    }
+  }
+});
 const config = {
   TMDB_READ_ACCESS_TOKEN: "test-bearer", TMDB_API_KEY: "test-key",
   GEMINI_API_KEY: "test-gemini", GEMINI_MODEL: "test-model",
@@ -18,7 +31,7 @@ const results = offline.questions.map(q => ({
 }));
 const films = () => Response.json({ results });
 const generated = structuredClone(offline);
-generated.questions[0].prompt = "Which cowboy doll is Andy's favorite in Toy Story?";
+generated.questions[0].prompt = "Which architecture was used by the original RenderMan software?";
 const gemini = (value: unknown) => Response.json({
   candidates: [{ finishReason: "STOP", content: { parts: [{ text: JSON.stringify(value) }] } }],
 });
@@ -56,8 +69,8 @@ test("Gemini validates JSON, known movies, answer bounds, options and banter", a
   assert.deepEqual(bank, generated);
   for (const invalid of [
     { correctIndex: 4 }, { options: ["A", "B", "C"] }, { options: ["Red", "Red", "Blue", "Green"] },
-    { answer: "secret" }, { difficulty: "impossible" }, { movieId: 999999 },
-    { prompt: "Is the cowboy called Woody?" }, { prompt: "The answer is B. Who is the cowboy?" },
+    { answer: "secret" }, { difficulty: "easy" }, { difficulty: "medium" }, { difficulty: "impossible" }, { movieId: 999999 },
+    { prompt: "Was REYES used to draw the film?" }, { prompt: "The answer is B. Who is the cowboy?" },
     { options: ["Rex", "Woody (correct)", "Buzz", "Slinky"] },
   ]) {
     const bad = structuredClone(generated);
@@ -76,7 +89,7 @@ const uri = process.env.TEST_MONGODB_URI;
 test("trivia cache and authenticated previews", { skip: uri ? false : "set TEST_MONGODB_URI" }, async t => {
   const client = new MongoClient(uri!);
   const db = client.db("trivia_test_" + new ObjectId());
-  const cache = db.collection("triviaCache");
+  const cache = db.collection("genreTriviaCache");
   const env = { ...process.env };
   const network = globalThis.fetch;
   let calls = 0;
@@ -134,6 +147,23 @@ test("trivia cache and authenticated previews", { skip: uri ? false : "set TEST_
   for (let i = 0; i < 100 && calls < 3; i++) await delay(10);
   assert.equal(calls, 3);
   assert.equal(await cache.countDocuments(), 1);
+
+  assert.equal((await fetch(url + "deck?genre=unknown", { headers })).status, 400);
+  const science = fallback("science");
+  const scienceStore = triviaStore(() => db, config, async (input, init) => {
+    assert.match(String(input), /generativelanguage/);
+    assert.match(String(init?.body), /science/);
+    return gemini(science);
+  });
+  assert.deepEqual(await scienceStore.deck("science"), science);
+  for (let i = 0; i < 100 && (await scienceStore.stats()).cached < 2; i++) await delay(10);
+  assert.equal((await scienceStore.stats()).cached, 2);
+  assert.deepEqual(await freshProcess.deck("science"), science);
+  assert.deepEqual(await freshProcess.deck("animation"), generated);
+  const response = await fetch(url + "deck?genre=science", { headers });
+  const previewBody = await response.json();
+  assert.equal(previewBody.questions[0].prompt, science.questions[0].prompt);
+  assert.doesNotMatch(JSON.stringify(previewBody), /correctIndex|movieId|banter/);
 
   for (const failure of ["tmdb", "gemini", "invalid", "unconfigured"]) {
     const model = "test-" + failure;

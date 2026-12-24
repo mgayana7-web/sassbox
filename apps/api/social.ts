@@ -3,7 +3,7 @@ import express, { type ErrorRequestHandler } from "express";
 import { type Db, ObjectId } from "mongodb";
 import { Server } from "socket.io";
 import {
-  type ClientToServerEvents, type ServerToClientEvents, dmBodySchema, dmPageSchema,
+  type QuizGenre, type ClientToServerEvents, type ServerToClientEvents, dmBodySchema, dmPageSchema,
   dmSendSchema, friendTargetSchema, presenceSchema, registerSchema, userIdSchema,
 } from "@sassbox/shared";
 import { duels, type DuelTiming } from "./duel.js";
@@ -15,7 +15,7 @@ import { socialStore, SocialError } from "./social-store.js";
 const room = (id: string) => "user:" + id;
 const status = (error: unknown) => error instanceof SocialError ? error.status : 503;
 
-export function social(app: express.Express, database: () => Db, deck: () => Promise<Bank>, timing?: DuelTiming) {
+export function social(app: express.Express, database: () => Db, deck: (genre: QuizGenre) => Promise<Bank>, timing?: DuelTiming) {
   const auth = authRouter(database, sid => io.in("session:" + sid).disconnectSockets(true));
   const io = new Server<ClientToServerEvents, ServerToClientEvents>({
     cors: { origin: auth.origin, credentials: true },
@@ -63,6 +63,10 @@ export function social(app: express.Express, database: () => Db, deck: () => Pro
     await broadcast(id);
   }, timing);
 
+  app.route("/api/duel/quota").options(cors({ origin: auth.origin, credentials: true })).get(cors({ origin: auth.origin, credentials: true }), auth.requireAccess,
+    async (_req, res) => {
+      res.set("Cache-Control", "no-store").json(await games.quota(res.locals.user.id));
+    });
   const router = express.Router();
   router.use(cors({ origin: auth.origin, credentials: true }), auth.requireAccess, express.json({ limit: "16kb" }));
   for (const action of ["request", "accept", "decline", "remove", "block", "unblock"]) {
@@ -117,7 +121,7 @@ export function social(app: express.Express, database: () => Db, deck: () => Pro
     const matches = rows.map(row => {
       const i = row.players.indexOf(id);
       return {
-        duelId: row.duelId, finishedAt: row.finishedAt, reason: row.reason,
+        genre: row.genre ?? "animation", mode: row.mode ?? "friends", duelId: row.duelId, finishedAt: row.finishedAt, reason: row.reason,
         opponent: users.get(row.players[1 - i]), score: row.scores[i], against: row.scores[1 - i],
         outcome: !row.winner ? "Draw" : row.winner === id ? "Win" : "Loss",
         rating: row.ratings[i], delta: row.ratings[i] - row.previousRatings[i],
